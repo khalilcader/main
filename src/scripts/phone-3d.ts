@@ -101,14 +101,21 @@ export function mountPhone3D(frame: HTMLElement) {
 
   // Size: the canvas fills the cover; the camera's distance puts the phone at FILL of its height at zoom 1.
   let W = 1, H = 1;
-  const resize = () => {
+  // Resizing the canvas clears it and costs a full redraw, and opening a cover
+  // resizes it every frame: the phone blanked out and the opening stalled. While
+  // the cover is moving, the canvas just stretches with it (CSS, like an image);
+  // once it has been still for a moment it's redrawn at its new size.
+  const resizeNow = () => {
     const r = frame.getBoundingClientRect(); W = Math.max(1, frame.clientWidth); H = Math.max(1, frame.clientHeight);
     if (!r.width) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(W, H, false);
+    renderer.setSize(W, H, false);   // (this clears the canvas, so draw straight after, before it paints)
     cam.aspect = W / H; cam.updateProjectionMatrix();
-    wake();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    step(performance.now());
   };
+  let rt = 0;
+  const resize = () => { clearTimeout(rt); rt = window.setTimeout(resizeNow, 140); };
   new ResizeObserver(resize).observe(frame);
 
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
@@ -137,7 +144,7 @@ export function mountPhone3D(frame: HTMLElement) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(frame);
   video.addEventListener('play', () => { t0 = performance.now(); wake(); });
   for (const e of ['pause', 'seeked', 'timeupdate']) video.addEventListener(e, wake);
-  resize();
+  resizeNow();
 }
 
 export function mountPhones3D(root: ParentNode = document) {
