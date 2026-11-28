@@ -16,7 +16,7 @@ cover:
     poster: images/work/brainstorm-3.jpg
     start: 14
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts)
-    finish: glacier
+    finish: black
     rest: [0.5, 0.4, 1.2, -6, 3]   # thumbnail: the prompt and a sticky being written, the phone turned a little
     # [seconds, x, y, zoom, yaw, pitch]: straight on whenever something is
     # being done (the invite, writing the sticky, voting), a light turn (6 degrees)
