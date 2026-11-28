@@ -17,23 +17,24 @@ cover:
     start: 14
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts)
     finish: glacier
-    rest: [0.5, 0.4, 1.2, -7, 3]   # thumbnail: the prompt and a sticky being written, the phone turned a little
-    # [seconds, x, y, zoom, yaw, pitch]: subtle turns (under 8 degrees) on the
-    # wide shots, straight on wherever there's text to read; turns change only
-    # with a move, never drifting while a shot holds.
+    rest: [0.5, 0.4, 1.2, -16, 6]   # thumbnail: the prompt and a sticky being written, the phone turned a little
+    # [seconds, x, y, zoom, yaw, pitch]: bold turns (up to ~24 degrees) on the wide
+    # shots, gentler ones (5-9) in close on the text so it still reads; each turn
+    # is held still while its shot holds (a slow turn slid the rim's highlight
+    # across pixels), changing only with a move.
     camera:
-      - [0, 0.5, 0.5, 1.0, -7, 3]      # the whole phone on the canvas; Rob asks for a quick brainstorm
-      - [4.6, 0.5, 0.5, 1.02, -7, 3]
-      - [5.8, 0.5, 0.64, 1.25, 5, -3]  # the invite; join
-      - [8.3, 0.5, 0.64, 1.25, 5, -3]
-      - [9.5, 0.5, 0.36, 1.3, 0, 0]    # straight on: the prompt and a sticky being written
-      - [21.6, 0.5, 0.38, 1.3, 0, 0]
-      - [22.8, 0.5, 0.5, 1.02, -6, 3]  # back on the canvas: time to vote
-      - [24.2, 0.5, 0.5, 1.02, -6, 3]
-      - [25.4, 0.5, 0.64, 1.25, 5, -3]
-      - [28.8, 0.5, 0.64, 1.25, 5, -3]
-      - [30, 0.5, 0.44, 1.22, 0, 0]    # straight on: voting
-      - [35, 0.5, 0.44, 1.22, 0, 0]
+      - [0, 0.5, 0.5, 0.95, -22, 8]    # the whole phone on the canvas; Rob asks for a quick brainstorm
+      - [4.6, 0.5, 0.5, 0.97, -22, 8]
+      - [5.8, 0.5, 0.64, 1.3, 20, -10] # the invite; join
+      - [8.3, 0.5, 0.64, 1.32, 20, -10]
+      - [9.5, 0.5, 0.36, 1.35, -8, 6]  # in close: the prompt and a sticky being written
+      - [21.6, 0.5, 0.38, 1.37, -8, 6]
+      - [22.8, 0.5, 0.5, 0.97, 24, 6]  # back on the canvas: time to vote
+      - [24.2, 0.5, 0.5, 0.99, 24, 6]
+      - [25.4, 0.5, 0.64, 1.3, -18, -10]
+      - [28.8, 0.5, 0.64, 1.32, -18, -10]
+      - [30, 0.5, 0.44, 1.25, 9, 5]    # in close: voting
+      - [35, 0.5, 0.44, 1.27, 9, 5]
 ---
 
 Placeholder case study.
