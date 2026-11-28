@@ -42,7 +42,7 @@ function studio(renderer: THREE.WebGLRenderer) {
   box(9, 12, -5, 8, 9, 14); box(3, 18, 9, 1, 6, 8); box(14, 3, 0, -9, 6, 1.6); box(20, 20, 0, 0, -14, 1.1);
   // a broad, soft wash all round (a white cyclorama): the dark aluminium reads as
   // dark grey with a soft gradient along its edges, like the 2D frame, not a black void
-  box(40, 40, 0, 0, 16, 1.6); box(4, 30, -11, 0, 2, 4);
+  box(40, 40, 0, 0, 16, 0.55); box(1.2, 30, -11, 0, 2, 6);   // a dim wash, and a thin side strip for a crisp rim line
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(s, 0.02).texture; pm.dispose();
   return env;
@@ -68,15 +68,20 @@ export function mountPhone3D(frame: HTMLElement) {
 
   const scene = new THREE.Scene();
   scene.environment = studio(renderer);
-  const key = new THREE.DirectionalLight('#fff8ee', 2.2); key.position.set(-180, 270, 210); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 30; key.shadow.blurSamples = 16;
-  Object.assign(key.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 900 });
-  scene.add(key);
+  const key = new THREE.DirectionalLight('#fff8ee', 2.2); key.position.set(-180, 270, 210);
+    scene.add(key);
   const rim = new THREE.DirectionalLight('#eef4ff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
   scene.add(new THREE.HemisphereLight('#ffffff', '#d8c98a', 0.6));
   // The phone's soft shadow on the backdrop, nothing else of the plane.
-  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.13 }));
-  catcher.position.z = -70; catcher.receiveShadow = true; scene.add(catcher);
+  // The shadow: from a light just above the camera (adds no light itself) onto a
+  // plane close behind the phone, so it's soft and close, just under the phone,
+  // like the 2D frame's, rather than thrown far off by the key.
+  const shade = new THREE.DirectionalLight('#fff', 0.0001); shade.position.set(-20, 140, 400); shade.castShadow = true;
+  shade.shadow.mapSize.set(1024, 1024); shade.shadow.radius = 22; shade.shadow.blurSamples = 20;
+  Object.assign(shade.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 100, far: 700 });
+  scene.add(shade);
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  catcher.position.z = -24; catcher.receiveShadow = true; scene.add(catcher);
 
   const phone = buildIPhone18Pro((frame.dataset.finish as 'black') || 'black');
   phone.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
