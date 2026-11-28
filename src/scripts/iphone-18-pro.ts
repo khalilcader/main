@@ -112,7 +112,7 @@ function roundRect(w: number, h: number, r: number, smooth = 0, n = 16): THREE.V
 
 // --- Geometry builders ---------------------------------------------------------
 // A ring surface swept through a list of [inset, z] stations around an outline.
-function sweep(base: THREE.Vector2[], stations: [number, number][], subdiv = 3): THREE.BufferGeometry {
+function sweep(base: THREE.Vector2[], stations: [number, number][], subdiv = 8): THREE.BufferGeometry {
   // densify the stations with a smooth curve
   const curve = new THREE.CatmullRomCurve3(stations.map(([i, z]) => new THREE.Vector3(i, z, 0)), false, 'centripetal');
   const st = curve.getPoints((stations.length - 1) * subdiv).map((p) => [p.x, p.y] as [number, number]);
@@ -165,7 +165,7 @@ export interface Phone { group: THREE.Group; screen: THREE.Mesh; setScreen(tex: 
 
 export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone {
   const group = new THREE.Group(); group.name = 'iPhone 18 Pro';
-  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 1, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.16, envMapIntensity: 1.25 });   // polished-edge aluminium: dark, with crisp highlight lines   // bead-blasted aluminium: soft, broad highlights
+  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 1, roughness: 0.42, envMapIntensity: 1.35 });   // satin anodised aluminium: highlights broad enough not to shimmer (no clearcoat: its sharp second glint flickered on the thin rim)
   const backGlass = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].back, metalness: 0, roughness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.5 });
   const frontGlass = new THREE.MeshPhysicalMaterial({ color: '#030304', metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.18 });   // the black border round the display: stays black, a faint sheen only
   const black = new THREE.MeshBasicMaterial({ color: '#000' });

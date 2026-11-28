@@ -42,7 +42,7 @@ function studio(renderer: THREE.WebGLRenderer) {
   box(9, 12, -5, 8, 9, 14); box(3, 18, 9, 1, 6, 8); box(14, 3, 0, -9, 6, 1.6); box(20, 20, 0, 0, -14, 1.1);
   // a broad, soft wash all round (a white cyclorama): the dark aluminium reads as
   // dark grey with a soft gradient along its edges, like the 2D frame, not a black void
-  box(40, 40, 0, 0, 16, 0.55); box(2.2, 30, -11, 0, 2, 4.5);   // a dim wash, and a thin side strip for a crisp rim line
+  box(40, 40, 0, 0, 16, 0.55); box(7, 30, -11, 0, 2, 2.2);   // a dim wash, and a broad side panel for a soft rim light (a thin strip glinted and flickered)
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(s, 0.02).texture; pm.dispose();
   return env;
@@ -151,7 +151,7 @@ export function mountPhone3D(frame: HTMLElement) {
     // a slight breath, only while it plays
     const b = playing() && !reduce ? (now - t0) / 1000 : 0;
     const zoom = cur.z * (1 + 0.012 * Math.sin(b * 0.55));
-    phone.group.rotation.set(0, (0.6 * Math.sin(b * 0.4)) * Math.PI / 180, 0);
+    // (no turning: even a tiny rotation slid the rim's highlight across pixels)
     const fy = (0.5 - cur.y) * L;
     cam.position.set(0, fy, base / zoom); cam.lookAt(0, fy, 0);
     renderer.render(scene, cam);
