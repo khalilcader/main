@@ -165,7 +165,7 @@ export interface Phone { group: THREE.Group; screen: THREE.Mesh; setScreen(tex: 
 
 export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone {
   const group = new THREE.Group(); group.name = 'iPhone 18 Pro';
-  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 1, roughness: 0.24, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 1.25 });   // polished-edge aluminium: dark, with crisp highlight lines   // bead-blasted aluminium: soft, broad highlights
+  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 1, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.16, envMapIntensity: 1.25 });   // polished-edge aluminium: dark, with crisp highlight lines   // bead-blasted aluminium: soft, broad highlights
   const backGlass = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].back, metalness: 0, roughness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.5 });
   const frontGlass = new THREE.MeshPhysicalMaterial({ color: '#030304', metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.18 });   // the black border round the display: stays black, a faint sheen only
   const black = new THREE.MeshBasicMaterial({ color: '#000' });
