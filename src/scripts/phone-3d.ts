@@ -1,0 +1,145 @@
+// A cover's phone in 3D (cover.video.device: iphone-3d): the iPhone 18 Pro model
+// (iphone-18-pro.ts) under a fixed studio light, the cover's own recording on
+// its screen. Its <video> stays in the page, hidden, so work-strip.ts and the
+// player still play, pause, seek and swap it as for any cover; this draws it.
+// The cover's shader backdrop shows through the transparent canvas.
+//
+// The shot comes from the cover's camera keys, as with the flat frame
+// ([seconds, x, y, zoom], y down the phone, 0..1): always straight on, the phone
+// moved and zoomed so that point sits in the middle, eased between keys and
+// smoothed by a follow, with a slight breath while it holds.
+import * as THREE from 'three';
+import { buildIPhone18Pro } from './iphone-18-pro';
+
+type Key = [number, number, number, number];
+const L = 150.01;                    // the phone's length (mm)
+const FOV = 18;
+const FILL = 0.86;                   // at zoom 1 the phone fills this share of the cover's height, like the flat frame (--device-height)
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function sample(keys: Key[], t: number): [number, number] {
+  if (!keys.length) return [0.5, 1];
+  if (t <= keys[0][0]) return [keys[0][2], keys[0][3]];
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1], b = keys[i];
+    if (t <= b[0]) {
+      const l = Math.min(1, Math.max(0, (t - a[0]) / Math.max(1e-3, b[0] - a[0])));
+      const k = l * l * l * (l * (6 * l - 15) + 10);   // smootherstep: glides in and out
+      return [a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+    }
+  }
+  const z = keys[keys.length - 1];
+  return [z[2], z[3]];
+}
+
+function studio(renderer: THREE.WebGLRenderer) {
+  // Soft studio reflections, fixed in the world: a big softbox above-left, a strip on the right, a low fill.
+  const s = new THREE.Scene(); s.background = new THREE.Color('#5a5852');
+  const box = (w: number, h: number, x: number, y: number, z: number, i: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
+  };
+  box(9, 12, -5, 8, 9, 14); box(3, 18, 9, 1, 6, 8); box(14, 3, 0, -9, 6, 1.6); box(20, 20, 0, 0, -14, 1.1);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = pm.fromScene(s, 0.02).texture; pm.dispose();
+  return env;
+}
+
+export function mountPhone3D(frame: HTMLElement) {
+  const video = frame.querySelector('video');
+  const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d');
+  if (!video || !canvas) return;
+  let keys: Key[] = [], rest: [number, number, number] | null = null;
+  try {
+    keys = JSON.parse(frame.dataset.camera3d || '[]');
+    rest = frame.dataset.rest3d ? JSON.parse(frame.dataset.rest3d) : null;
+  } catch { /* keep defaults */ }
+
+  let renderer: THREE.WebGLRenderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
+  catch { frame.classList.add('no-3d'); return; }   // no WebGL: the flat poster under it shows instead
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  scene.environment = studio(renderer);
+  const key = new THREE.DirectionalLight('#fff8ee', 2.2); key.position.set(-180, 270, 210); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 30; key.shadow.blurSamples = 16;
+  Object.assign(key.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 900 });
+  scene.add(key);
+  const rim = new THREE.DirectionalLight('#eef4ff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#d8c98a', 0.35));
+  // The phone's soft shadow on the backdrop, nothing else of the plane.
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.13 }));
+  catcher.position.z = -70; catcher.receiveShadow = true; scene.add(catcher);
+
+  const phone = buildIPhone18Pro((frame.dataset.finish as 'black') || 'black');
+  phone.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  scene.add(phone.group);
+  const cam = new THREE.PerspectiveCamera(FOV, 1, 10, 3000);
+
+  // The screen: the poster at rest, the video while it has frames.
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  // The recording is shown much smaller than its pixels: mipmapped and anisotropic, so small text stays smooth.
+  const vtex = new THREE.VideoTexture(video); vtex.colorSpace = THREE.SRGBColorSpace;
+  vtex.generateMipmaps = true; vtex.minFilter = THREE.LinearMipmapLinearFilter; vtex.anisotropy = aniso;
+  let ptex: THREE.Texture | null = null;
+  const loader = new THREE.TextureLoader();
+  const loadPoster = () => {
+    const url = video.poster; if (!url) return;
+    loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; ptex?.dispose(); ptex = t; if (!showingVideo) { phone.setScreen(t); wake(); } });
+  };
+  let showingVideo = false;
+  const useVideo = (on: boolean) => { showingVideo = on; phone.setScreen(on ? vtex : ptex); wake(); };
+  video.addEventListener('playing', () => useVideo(true));
+  video.addEventListener('seeked', () => { if (video.readyState >= 2) useVideo(true); });
+  video.addEventListener('emptied', () => useVideo(false));
+  new MutationObserver(loadPoster).observe(video, { attributes: true, attributeFilter: ['poster'] });   // light/dark swaps
+  loadPoster();
+
+  // Size: the canvas fills the cover; the camera's distance puts the phone at FILL of its height at zoom 1.
+  let W = 1, H = 1;
+  const resize = () => {
+    const r = frame.getBoundingClientRect(); W = Math.max(1, frame.clientWidth); H = Math.max(1, frame.clientHeight);
+    if (!r.width) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(W, H, false);
+    cam.aspect = W / H; cam.updateProjectionMatrix();
+    wake();
+  };
+  new ResizeObserver(resize).observe(frame);
+
+  const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
+  const cur = { y: rest ? rest[1] : 0.5, z: rest ? rest[2] : 1 };
+  let raf = 0, last = 0, visible = true, t0 = performance.now();
+  const playing = () => !video.paused && !video.ended && showingVideo;
+  const step = (now: number) => {
+    raf = 0;
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now;
+    const scrub = video.dataset.scrubbing !== undefined;
+    const [ty, tz] = playing() || video.dataset.held !== undefined ? sample(keys, video.currentTime) : (rest ? [rest[1], rest[2]] : [0.5, 1]);
+    const f = scrub || reduce ? 1 : 1 - Math.exp(-dt * 3);
+    cur.y += (ty - cur.y) * f; cur.z += (tz - cur.z) * f;
+    // a slight breath, only while it plays
+    const b = playing() && !reduce ? (now - t0) / 1000 : 0;
+    const zoom = cur.z * (1 + 0.012 * Math.sin(b * 0.55));
+    phone.group.rotation.set(0, (0.6 * Math.sin(b * 0.4)) * Math.PI / 180, 0);
+    const fy = (0.5 - cur.y) * L;
+    cam.position.set(0, fy, base / zoom); cam.lookAt(0, fy, 0);
+    if (showingVideo && video.readyState >= 2) vtex.needsUpdate = true;
+    renderer.render(scene, cam);
+    const settled = Math.abs(ty - cur.y) < 1e-4 && Math.abs(tz - cur.z) < 1e-4;
+    if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
+  };
+  function wake() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(frame);
+  video.addEventListener('play', () => { t0 = performance.now(); wake(); });
+  for (const e of ['pause', 'seeked', 'timeupdate']) video.addEventListener(e, wake);
+  resize();
+}
+
+export function mountPhones3D(root: ParentNode = document) {
+  for (const f of root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')) mountPhone3D(f);
+}
