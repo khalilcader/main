@@ -9,9 +9,10 @@ interface Props {
   mp4: string;
   poster: string;
   start?: number;   // seconds; the frame the cover rests on
-  camera?: [number, number, number, number][];   // see scripts/camera.ts
+  camera?: number[][];   // see scripts/camera.ts
   device?: 'iphone' | 'iphone-notch' | 'iphone-recorded' | 'ipad' | 'desktop' | 'desktop-wide' | 'desktop-mac' | 'desktop-app' | 'film' | 'full' | 'iphone-3d';
-  rest?: [number, number, number];   // see scripts/camera.ts
+  rest?: number[];   // see scripts/camera.ts (and phone-3d.ts, which may add a turn)
+  finish?: string;   // iphone-3d: the phone's finish
   dark?: { webm?: string; mp4: string; poster: string; backdrop?: string };   // the dark-mode take, swapped in when the site is dark
   backdrop?: string;   // full device: the film's background extended past its edges
 }
@@ -42,7 +43,7 @@ const DEVICES = {
   // The phone in 3D (phone-3d.ts): a canvas filling the cover, the video hidden under it.
   'iphone-3d': { src: '', w: 1440, h: 1800, x0: 0, y0: 0, x1: 1440, y1: 1800, r: 0 },
 };
-const { webm, mp4, poster, start = 0, camera, device = 'iphone', rest, dark, backdrop } = Astro.props;
+const { webm, mp4, poster, start = 0, camera, device = 'iphone', rest, dark, backdrop, finish } = Astro.props;
 const d = DEVICES[device];
 const frame = `${import.meta.env.BASE_URL}images/${d.src}`;
 const pct = (v: number, of: number) => `${(v / of * 100).toFixed(4)}%`;
@@ -61,7 +62,7 @@ const restStyle = rest && !three ? (() => {
   return `; scale: ${s}; --cam-s: ${s}; translate: ${t(x)}% ${t(y)}%`;
 })() : '';
 ---
-<div class="glass-frame" data-device={device} data-dark={dark ? '' : undefined} style={shape + restStyle} data-camera={!three && camera ? JSON.stringify(camera) : undefined} data-rest={!three && rest ? JSON.stringify(rest) : undefined} data-camera3d={three && camera ? JSON.stringify(camera) : undefined} data-rest3d={three && rest ? JSON.stringify(rest) : undefined}>
+<div class="glass-frame" data-device={device} data-dark={dark ? '' : undefined} style={shape + restStyle} data-camera={!three && camera ? JSON.stringify(camera) : undefined} data-rest={!three && rest ? JSON.stringify(rest) : undefined} data-camera3d={three && camera ? JSON.stringify(camera) : undefined} data-rest3d={three && rest ? JSON.stringify(rest) : undefined} data-finish={three ? finish : undefined}>
   {backdrop && <div class="extend" aria-hidden="true" style={dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}")` : `--extend-img: url("${backdrop}")`}></div>}
   <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${poster}"); --poster-dark: url("${dark.poster}")` : `--poster: url("${poster}")`}>
     <!-- Shows its poster (the `start` frame) until the cover is hovered or opened

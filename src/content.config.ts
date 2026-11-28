@@ -41,8 +41,11 @@ const work = defineCollection({
         // drops out and back in around the loop (src/scripts/camera.ts).
         // Optional resting framing for the thumbnail: [x, y, zoom], like a
         // camera keyframe, held while the cover isn't playing.
-        rest: z.tuple([z.number(), z.number(), z.number()]).optional(),
-        camera: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).optional(),
+        // iphone-3d may add a turn: rest [x, y, zoom, yaw, pitch], camera [t, x, y, zoom, yaw, pitch].
+        rest: z.array(z.number()).min(3).max(5).optional(),
+        camera: z.array(z.array(z.number()).min(4).max(6)).optional(),
+        // iphone-3d: the phone's finish (iphone-18-pro.ts), Deep Black by default.
+        finish: z.enum(['black', 'silver', 'glacier', 'burgundy']).optional(),
       }).optional(),
       // An animated background behind the media: "backdrop" is a grainy
       // studio-backdrop shader (src/scripts/backdrop-shader.ts).
