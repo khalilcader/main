@@ -42,7 +42,7 @@ function studio(renderer: THREE.WebGLRenderer) {
   box(9, 12, -5, 8, 9, 14); box(3, 18, 9, 1, 6, 8); box(14, 3, 0, -9, 6, 1.6); box(20, 20, 0, 0, -14, 1.1);
   // a broad, soft wash all round (a white cyclorama): the dark aluminium reads as
   // dark grey with a soft gradient along its edges, like the 2D frame, not a black void
-  box(40, 40, 0, 0, 16, 0.55); box(1.2, 30, -11, 0, 2, 6);   // a dim wash, and a thin side strip for a crisp rim line
+  box(40, 40, 0, 0, 16, 0.55); box(2.2, 30, -11, 0, 2, 4.5);   // a dim wash, and a thin side strip for a crisp rim line
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(s, 0.02).texture; pm.dispose();
   return env;
@@ -129,12 +129,23 @@ export function mountPhone3D(frame: HTMLElement) {
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
   const cur = { y: rest ? rest[1] : 0.5, z: rest ? rest[2] : 1 };
   let raf = 0, last = 0, visible = true, t0 = performance.now();
+  // A smooth clock for the shot: video.currentTime only moves when the video
+  // shows a new frame (30 a second), so aiming straight at it made the camera
+  // step every few display frames, which read as flicker. This one runs at the
+  // display's own rate and is eased back toward the video's time.
+  let clock = video.currentTime;
   const playing = () => !video.paused && !video.ended && showingVideo;
   const step = (now: number) => {
     raf = 0;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now;
     const scrub = video.dataset.scrubbing !== undefined;
-    const [ty, tz] = playing() || video.dataset.held !== undefined ? sample(keys, video.currentTime) : (rest ? [rest[1], rest[2]] : [0.5, 1]);
+    const vt = video.currentTime;
+    if (playing() && !scrub) {
+      clock += dt * (video.playbackRate || 1);
+      if (Math.abs(vt - clock) > 0.25) clock = vt;      // a seek or the loop: jump
+      else clock += (vt - clock) * (1 - Math.exp(-dt * 4));
+    } else clock = vt;
+    const [ty, tz] = playing() || video.dataset.held !== undefined ? sample(keys, clock) : (rest ? [rest[1], rest[2]] : [0.5, 1]);
     const f = scrub || reduce ? 1 : 1 - Math.exp(-dt * 3);
     cur.y += (ty - cur.y) * f; cur.z += (tz - cur.z) * f;
     // a slight breath, only while it plays
@@ -143,7 +154,6 @@ export function mountPhone3D(frame: HTMLElement) {
     phone.group.rotation.set(0, (0.6 * Math.sin(b * 0.4)) * Math.PI / 180, 0);
     const fy = (0.5 - cur.y) * L;
     cam.position.set(0, fy, base / zoom); cam.lookAt(0, fy, 0);
-    if (showingVideo && video.readyState >= 2) vtex.needsUpdate = true;
     renderer.render(scene, cam);
     const settled = Math.abs(ty - cur.y) < 1e-4 && Math.abs(tz - cur.z) < 1e-4;
     if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
