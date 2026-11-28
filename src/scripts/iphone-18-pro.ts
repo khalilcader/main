@@ -213,7 +213,15 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
         vec3 s = R - uStrip * dot(R, uStrip);
         float strip = smoothstep(0.93, 0.985, dot(R, uStrip)) + 0.0 * s.x;
         float stripLong = smoothstep(0.955, 0.999, dot(normalize(vec3(R.x, 0.0, R.z)), normalize(vec3(uStrip.x, 0.0, uStrip.z)))) * smoothstep(0.6, 0.25, abs(R.y));
-        float l = (key * 0.22 + stripLong * 0.14 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10;
+        // A large softbox in front of the phone, past the camera (a plane at z = 900 mm):
+        // where the reflected ray meets it, a soft diagonal band of light. Straight on
+        // it reads as one broad, faint streak across the glass, and it slides as the
+        // camera pans or zooms, like a real reflection.
+        float tHit = (900.0 - vP.z) / max(R.z, 0.05);
+        vec2 h = vP.xy + R.xy * tHit;
+        float d = dot(h, normalize(vec2(1.0, 0.62))) - 40.0;
+        float streak = exp(-d * d / (2.0 * 60.0 * 60.0)) * 0.10 + exp(-d * d / (2.0 * 12.0 * 12.0)) * 0.05;
+        float l = (key * 0.22 + stripLong * 0.14 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10 + streak;
         gl_FragColor = vec4(vec3(l * uStrength), 1.0);
       }`,
   });
