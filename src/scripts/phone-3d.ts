@@ -11,25 +11,29 @@
 import * as THREE from 'three';
 import { buildIPhone18Pro } from './iphone-18-pro';
 
-type Key = [number, number, number, number];
+type Key = number[];
 const L = 150.01;                    // the phone's length (mm)
 const FOV = 18;
 const FILL = 0.86;                   // at zoom 1 the phone fills this share of the cover's height, like the flat frame (--device-height)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function sample(keys: Key[], t: number): [number, number] {
-  if (!keys.length) return [0.5, 1];
-  if (t <= keys[0][0]) return [keys[0][2], keys[0][3]];
+// Keys may carry a turn: [seconds, x, y, zoom, yaw, pitch] (degrees; yaw turns
+// the phone's right edge away, pitch tips its top away). Missing ones are 0.
+type Pose = { y: number; z: number; yaw: number; pitch: number };
+const poseOf = (k: number[]): Pose => ({ y: k[2], z: k[3], yaw: k[4] ?? 0, pitch: k[5] ?? 0 });
+function sample(keys: Key[], t: number): Pose {
+  if (!keys.length) return { y: 0.5, z: 1, yaw: 0, pitch: 0 };
+  if (t <= keys[0][0]) return poseOf(keys[0]);
   for (let i = 1; i < keys.length; i++) {
     const a = keys[i - 1], b = keys[i];
     if (t <= b[0]) {
       const l = Math.min(1, Math.max(0, (t - a[0]) / Math.max(1e-3, b[0] - a[0])));
       const k = l * l * l * (l * (6 * l - 15) + 10);   // smootherstep: glides in and out
-      return [a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+      const pa = poseOf(a), pb = poseOf(b);
+      return { y: pa.y + (pb.y - pa.y) * k, z: pa.z + (pb.z - pa.z) * k, yaw: pa.yaw + (pb.yaw - pa.yaw) * k, pitch: pa.pitch + (pb.pitch - pa.pitch) * k };
     }
   }
-  const z = keys[keys.length - 1];
-  return [z[2], z[3]];
+  return poseOf(keys[keys.length - 1]);
 }
 
 function studio(renderer: THREE.WebGLRenderer) {
@@ -52,7 +56,7 @@ export function mountPhone3D(frame: HTMLElement) {
   const video = frame.querySelector('video');
   const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d');
   if (!video || !canvas) return;
-  let keys: Key[] = [], rest: [number, number, number] | null = null;
+  let keys: Key[] = [], rest: number[] | null = null;
   try {
     keys = JSON.parse(frame.dataset.camera3d || '[]');
     rest = frame.dataset.rest3d ? JSON.parse(frame.dataset.rest3d) : null;
@@ -127,7 +131,8 @@ export function mountPhone3D(frame: HTMLElement) {
   new ResizeObserver(resize).observe(frame);
 
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
-  const cur = { y: rest ? rest[1] : 0.5, z: rest ? rest[2] : 1 };
+  const restPose: Pose = rest ? { y: rest[1], z: rest[2], yaw: rest[3] ?? 0, pitch: rest[4] ?? 0 } : { y: 0.5, z: 1, yaw: 0, pitch: 0 };
+  const cur = { ...restPose };
   let raf = 0, last = 0, visible = true, t0 = performance.now();
   // A smooth clock for the shot: video.currentTime only moves when the video
   // shows a new frame (30 a second), so aiming straight at it made the camera
@@ -145,17 +150,19 @@ export function mountPhone3D(frame: HTMLElement) {
       if (Math.abs(vt - clock) > 0.25) clock = vt;      // a seek or the loop: jump
       else clock += (vt - clock) * (1 - Math.exp(-dt * 4));
     } else clock = vt;
-    const [ty, tz] = playing() || video.dataset.held !== undefined ? sample(keys, clock) : (rest ? [rest[1], rest[2]] : [0.5, 1]);
+    const tg = playing() || video.dataset.held !== undefined ? sample(keys, clock) : restPose;
     const f = scrub || reduce ? 1 : 1 - Math.exp(-dt * 3);
-    cur.y += (ty - cur.y) * f; cur.z += (tz - cur.z) * f;
+    for (const k of ['y', 'z', 'yaw', 'pitch'] as const) cur[k] += (tg[k] - cur[k]) * f;
     // a slight breath, only while it plays
     const b = playing() && !reduce ? (now - t0) / 1000 : 0;
     const zoom = cur.z * (1 + 0.012 * Math.sin(b * 0.55));
-    // (no turning: even a tiny rotation slid the rim's highlight across pixels)
+    // The turn is set per shot and held still between moves (a constant drift
+    // slid the rim's highlight across pixels, which flickered).
+    phone.group.rotation.set(cur.pitch * Math.PI / 180, -cur.yaw * Math.PI / 180, 0, 'YXZ');
     const fy = (0.5 - cur.y) * L;
     cam.position.set(0, fy, base / zoom); cam.lookAt(0, fy, 0);
     renderer.render(scene, cam);
-    const settled = Math.abs(ty - cur.y) < 1e-4 && Math.abs(tz - cur.z) < 1e-4;
+    const settled = Math.abs(tg.y - cur.y) < 1e-4 && Math.abs(tg.z - cur.z) < 1e-4 && Math.abs(tg.yaw - cur.yaw) < 1e-3 && Math.abs(tg.pitch - cur.pitch) < 1e-3;
     if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
   };
   function wake() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }
