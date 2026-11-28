@@ -208,12 +208,12 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
         vec3 R = reflect(-V, N);
         float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
         // softbox: a soft-edged patch around its direction; strip: long vertically
-        float key = smoothstep(0.978, 0.996, dot(R, uKey));
+        float key = smoothstep(0.955, 0.998, dot(R, uKey));
         float broad = smoothstep(0.55, 1.0, dot(R, uKey));
         vec3 s = R - uStrip * dot(R, uStrip);
         float strip = smoothstep(0.93, 0.985, dot(R, uStrip)) + 0.0 * s.x;
-        float stripLong = smoothstep(0.988, 0.998, dot(normalize(vec3(R.x, 0.0, R.z)), normalize(vec3(uStrip.x, 0.0, uStrip.z)))) * smoothstep(0.6, 0.25, abs(R.y));
-        float l = (key * 0.42 + stripLong * 0.30 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10;
+        float stripLong = smoothstep(0.955, 0.999, dot(normalize(vec3(R.x, 0.0, R.z)), normalize(vec3(uStrip.x, 0.0, uStrip.z)))) * smoothstep(0.6, 0.25, abs(R.y));
+        float l = (key * 0.22 + stripLong * 0.14 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10;
         gl_FragColor = vec4(vec3(l * uStrength), 1.0);
       }`,
   });
