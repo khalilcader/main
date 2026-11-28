@@ -40,6 +40,9 @@ function studio(renderer: THREE.WebGLRenderer) {
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
   box(9, 12, -5, 8, 9, 14); box(3, 18, 9, 1, 6, 8); box(14, 3, 0, -9, 6, 1.6); box(20, 20, 0, 0, -14, 1.1);
+  // a broad, soft wash all round (a white cyclorama): the dark aluminium reads as
+  // dark grey with a soft gradient along its edges, like the 2D frame, not a black void
+  box(40, 40, 0, 0, 16, 1.6); box(4, 30, -11, 0, 2, 4);
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(s, 0.02).texture; pm.dispose();
   return env;
@@ -70,7 +73,7 @@ export function mountPhone3D(frame: HTMLElement) {
   Object.assign(key.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 900 });
   scene.add(key);
   const rim = new THREE.DirectionalLight('#eef4ff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#d8c98a', 0.35));
+  scene.add(new THREE.HemisphereLight('#ffffff', '#d8c98a', 0.6));
   // The phone's soft shadow on the backdrop, nothing else of the plane.
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.13 }));
   catcher.position.z = -70; catcher.receiveShadow = true; scene.add(catcher);

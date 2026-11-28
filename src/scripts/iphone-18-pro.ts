@@ -155,7 +155,7 @@ export interface Finish { name: string; metal: string; back: string }
 // anodised aluminium (metal) and matching Ceramic Shield back, read from
 // Apple's product photography.
 export const FINISHES: Record<string, Finish> = {
-  black: { name: 'Deep Black', metal: '#2a2b2e', back: '#222326' },
+  black: { name: 'Deep Black', metal: '#3c3e43', back: '#2a2b2f' },   // anodised: reads dark grey in light, never pure black
   silver: { name: 'Silver', metal: '#d9dadc', back: '#e3e4e6' },
   glacier: { name: 'Glacier Blue', metal: '#a9bccd', back: '#b8c8d6' },
   burgundy: { name: 'Burgundy', metal: '#4e1a22', back: '#4a1b23' },
@@ -165,7 +165,7 @@ export interface Phone { group: THREE.Group; screen: THREE.Mesh; setScreen(tex: 
 
 export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone {
   const group = new THREE.Group(); group.name = 'iPhone 18 Pro';
-  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 1, roughness: 0.28, clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 1.1 });   // bead-blasted aluminium: soft, broad highlights
+  const metal = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].metal, metalness: 0.85, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.25, envMapIntensity: 1.6 });   // bead-blasted aluminium: soft, broad highlights
   const backGlass = new THREE.MeshPhysicalMaterial({ color: FINISHES[finish].back, metalness: 0, roughness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.5 });
   const frontGlass = new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03 });
   const black = new THREE.MeshBasicMaterial({ color: '#000' });
