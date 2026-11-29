@@ -236,11 +236,11 @@ const base = import.meta.env.BASE_URL;
   }
   :global(.viewer-bar[hidden]) { display: none; }
   /* Phones: the close button and title sit exactly where the header's avatar
-     and name are (the header doesn't move there), so opening and closing a
-     cover swaps one for the other in place. */
+     is (the header doesn't move there), so opening and closing a cover swaps
+     one for the other in place. */
   :global(html.mobile .viewer-bar) {
     padding-top: calc(env(safe-area-inset-top, 0px) + var(--header-top) + var(--header-pad) + (var(--photo-height) - var(--button-size)) / 2);
-    gap: calc(var(--photo-width) + var(--space-3) - var(--button-size));
+    gap: 12px;   /* the close button and title read as one lockup (lined up with the name, the gap was 26px) */
   }
   :global(.viewer-title) {
     font-size: var(--focus-title-size); font-weight: var(--text-name-weight); letter-spacing: var(--text-name-tracking);
