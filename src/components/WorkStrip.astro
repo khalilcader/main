@@ -58,6 +58,29 @@ const base = import.meta.env.BASE_URL;
       h[k] += 1 / (parseFloat(card.dataset.aspect || '1') || 1) + 0.35;
       card.style.setProperty('--in', String(Math.min(i, 6)));   // entrance stagger (WorkStrip.astro styles)
     });
+    // The entrance waits until the covers on screen have their pictures ready
+    // (stills decoded; a 3D phone's picture drawn), so none slides in blank
+    // ahead of the rest; at most 1.5s, so a slow connection never shows nothing.
+    var root = document.documentElement;
+    root.classList.add('covers-wait');
+    var go = function () { root.classList.remove('covers-wait'); };
+    var waits = [], urls = {};
+    var near = innerHeight * 1.1;
+    st.querySelectorAll('.card').forEach(function (card) {
+      if (card.getBoundingClientRect().top > near) return;
+      card.querySelectorAll('.screen, .extend').forEach(function (el) {
+        var m = /url\(["']?([^"')]+)/.exec(getComputedStyle(el).backgroundImage || '');
+        if (m) urls[m[1]] = 1;
+      });
+      card.querySelectorAll('img').forEach(function (im) { if (im.src) urls[im.src] = 1; });
+      var f3 = card.querySelector('.glass-frame[data-device="iphone-3d"]');
+      if (f3) waits.push(new Promise(function (r) { f3.addEventListener('phone-still', r, { once: true }); }));
+    });
+    Object.keys(urls).forEach(function (u) {
+      var im = new Image(); im.src = u;
+      waits.push(im.decode ? im.decode().catch(function () {}) : new Promise(function (r) { im.onload = im.onerror = r; }));
+    });
+    Promise.race([Promise.all(waits), new Promise(function (r) { setTimeout(r, 1500); })]).then(go);
   })();
 </script>
 
@@ -259,6 +282,8 @@ const base = import.meta.env.BASE_URL;
        made each card the containing block for the tapped cover's fixed
        full-screen view, which then opened inside the card's own tile. */
     :global(html.mobile) .card { animation: mobile-in var(--mobile-in-duration) var(--mobile-in-ease) backwards; animation-delay: calc(var(--in, 0) * var(--mobile-in-stagger)); }
+    /* Held at its start (unseen) until the covers on screen are ready (above). */
+    :global(html.mobile.covers-wait) .card { animation-play-state: paused; }
   }
   /* No focus ring: a focused cover lifts and shows its title, like hover (script). */
   .card:focus-visible { outline: none; }
