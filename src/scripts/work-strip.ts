@@ -175,8 +175,14 @@ function initMobile(stage: HTMLElement) {
     title.replaceChildren(...Array.from(card.querySelector('.label-text')?.childNodes ?? []).map((n) => n.cloneNode(true)));
     bar.hidden = false; pin();
     bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
-    const an = cover.animate([px(from), px(to)], { duration: reduce ? 0 : 340, easing: EASE });
+    // Laid out at its full viewer size at once and scaled up from its spot in
+    // the list: only a transform animates (no re-layout of the cover, its
+    // canvas or its clip each frame), and it's sharp from the first frame.
     Object.assign(cover.style, px(to));
+    cover.style.transformOrigin = '0 0';
+    const inv = `translate(${(from.left - to.left).toFixed(2)}px, ${(from.top - to.top).toFixed(2)}px) scale(${(from.width / to.width).toFixed(5)})`;
+    const an = cover.animate([{ transform: inv }, { transform: 'none' }], { duration: reduce ? 0 : 340, easing: EASE });
+    an.finished.then(() => { if (open?.cover === cover && !cover.style.transform) cover.style.transformOrigin = ''; });
     const v = cover.querySelector('video');
     open = { cover, ph, v, busy: true };
     an.finished.then(() => { if (open) open.busy = false; shapeGlassFrames(stage); });
