@@ -185,7 +185,11 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
 
   // Display: a rounded rectangle just under the glass's surface, the screen texture on it.
   const screenMat = new THREE.MeshBasicMaterial({ color: '#000', toneMapped: false });
-  const screen = add(flat(roundRect(DISPLAY_W, DISPLAY_H, DISPLAY_R, 0.6, 20), HT + 0.02, 1), screenMat, 'screen') as THREE.Mesh;
+  // Its outline is the body's own corner curve moved in by the border (2.64),
+  // so the black border is the same width all the way round; iOS's tighter
+  // 62 pt radius (DISPLAY_R) made it ~40% fatter through each corner.
+  const screenOutline = offset(outline(W, L, 48), (W - DISPLAY_W) / 2);
+  const screen = add(flat(screenOutline, HT + 0.02, 1), screenMat, 'screen') as THREE.Mesh;
   // The cover glass's reflection over the screen, drawn additively so it only
   // ever adds light: each point reflects the view direction about the glass's
   // normal (in world space, so it moves as the phone turns) and picks up a large
