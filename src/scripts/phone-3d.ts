@@ -74,7 +74,7 @@ export function mountPhone3D(frame: HTMLElement) {
   scene.environment = studio(renderer);
   const key = new THREE.DirectionalLight('#fff8ee', 2.2); key.position.set(-180, 270, 210);
     scene.add(key);
-  const rim = new THREE.DirectionalLight('#eef4ff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
+  const rim = new THREE.DirectionalLight('#ffffff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
   scene.add(new THREE.HemisphereLight('#ffffff', '#d8c98a', 0.6));
   // The phone's soft shadow on the backdrop, nothing else of the plane.
   // The shadow: from a light just above the camera (adds no light itself) onto a

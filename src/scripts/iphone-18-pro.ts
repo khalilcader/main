@@ -155,7 +155,7 @@ export interface Finish { name: string; metal: string; back: string }
 // anodised aluminium (metal) and matching Ceramic Shield back, read from
 // Apple's product photography.
 export const FINISHES: Record<string, Finish> = {
-  black: { name: 'Deep Black', metal: '#3c3e43', back: '#2a2b2f' },   // anodised: reads dark grey in light, never pure black
+  black: { name: 'Deep Black', metal: '#323233', back: '#232324' },   // anodised: a neutral near-black (no blue cast); reads dark grey in light, never pure black
   silver: { name: 'Silver', metal: '#d9dadc', back: '#e3e4e6' },
   glacier: { name: 'Glacier Blue', metal: '#a9bccd', back: '#b8c8d6' },
   burgundy: { name: 'Burgundy', metal: '#4e1a22', back: '#4a1b23' },
