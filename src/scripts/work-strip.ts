@@ -232,8 +232,21 @@ function initMobile(stage: HTMLElement) {
     const v = cover.querySelector('video');
     open = { cover, ph, v, busy: true };
     an.finished.then(() => { if (open) open.busy = false; shapeGlassFrames(stage); });
-    // From the beginning (reset any fade a close just before left on it).
-    if (v) { v.style.transition = ''; v.style.opacity = ''; v.currentTime = 0; v.play().catch(() => {}); }
+    // From the beginning, its first frame fading in over the still (the
+    // cover's thumbnail, under it) once that frame is actually drawn, rather
+    // than cutting to it: the still is from later in the film.
+    if (v) {
+      v.style.transition = 'none'; v.style.opacity = '0';
+      void v.offsetWidth;   // (applied before it can start)
+      const reveal = () => requestAnimationFrame(() => {
+        v.style.transition = `opacity ${reduce ? 0 : 400}ms ease-out`; v.style.opacity = '1';
+        setTimeout(() => { if (v.style.opacity === '1') { v.style.transition = ''; v.style.opacity = ''; } }, 450);
+      });
+      const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      if (rvfc) rvfc.call(v, reveal); else v.addEventListener('playing', reveal, { once: true });
+      v.currentTime = 0;
+      v.play().catch(() => {});
+    }
     blurOthers(card);
     document.documentElement.toggleAttribute('data-viewing', true);
   }
