@@ -161,6 +161,12 @@ const restStyle = rest && !three ? (() => {
   /* (The stills come in as --*-full / --*-light / --*-dark, never as the
      variable used, so the rules below, the phones' small copies included,
      can choose between them: an inline --poster would beat any of them.) */
+  /* At rest, the backdrop alone: it has the film's thumbnail frame in its
+     middle, so the cover is one picture with no edge where film meets
+     backdrop (two images side by side showed one, however closely matched).
+     Playing, the video shows over it as usual. */
+  .glass-frame:has(.extend):not(.live) .screen { background: none; }
+  .glass-frame:has(.extend):not(.live) video:not([data-held]) { visibility: hidden; }
   .extend { --extend-img: var(--extend-light, var(--extend-full)); }
   .screen { --poster: var(--poster-full); }
   @media (prefers-color-scheme: dark) { :global(:root:not([data-scheme="light"])) .extend { --extend-img: var(--extend-dark, var(--extend-full)); } }
