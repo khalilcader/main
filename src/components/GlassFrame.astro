@@ -119,6 +119,11 @@ const restStyle = rest && !three ? (() => {
      each one is a layer of its own that it redraws while covers move (into
      the grid, about a third of the frame rate). */
   :global(html.safari) .glass-frame:not(.live) video:not([data-held]) { visibility: hidden; }
+  /* Every iOS browser too (Chrome, Firefox... all draw with Safari's engine but
+     aren't html.safari): there a visible idle video sits on its own layer,
+     which the thumbnail's zoom drew ~2% high in the phone frame (Tool Use's
+     status bar above the island in Chrome on iPhone). */
+  :global(html.ios) .glass-frame:not(.live) video:not([data-held]) { visibility: hidden; }
   /* iOS draws the window's top a quarter pixel short of its edge, and the
      thumbnail's zoom made that a visible gap. Its top reaches up that much
      there (test page, variant 4, the one that sat tight on an iPhone). */
