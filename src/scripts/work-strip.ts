@@ -236,6 +236,7 @@ function initMobile(stage: HTMLElement) {
     // picture moving rather than cutting to the film's first frame; it loops
     // round to the start from the end as usual.
     if (v) {
+      v.style.transition = ''; v.style.opacity = '';   // (faded out by a close just before)
       const at = parseFloat(v.dataset.start || '0') || 0;
       const seek = () => { if (Math.abs(v.currentTime - at) > 0.2) v.currentTime = Math.min(at, Math.max(0, (v.duration || at) - 0.1)); };
       v.currentTime = at;   // (before it has loaded, this is where it starts)
@@ -251,6 +252,10 @@ function initMobile(stage: HTMLElement) {
     if (!open) return;
     const { cover, ph, v } = open; open = null;
     cover.dispatchEvent(new Event('viewer-closing'));   // a live 3D phone holds its frame for the flight (phone-3d.ts)
+    // The video fades back to the still (the cover's thumbnail, under it) as the
+    // cover flies home, so it lands on it rather than snapping to it there.
+    const vid = cover.querySelector<HTMLVideoElement>('.glass-frame:not([data-device="iphone-3d"]) video');
+    if (vid) { vid.style.transition = `opacity ${reduce ? 0 : VIEW_MS * 0.8}ms ease-out`; vid.style.opacity = '0'; }
     if (v) delete v.dataset.held;   // paused by hand in the player: let go of it
     // The video plays on until the cover lands: paused now, Safari would swap it
     // for its still (a different frame) just as the cover starts to fly home.
@@ -283,7 +288,11 @@ function initMobile(stage: HTMLElement) {
         // The heavier tidying (the video unloaded back to its thumbnail, a 3D
         // phone's live view released, the frame re-measured) a moment after it
         // has landed, not in its last frame, where it showed as a hitch.
-        const tidy = () => { if (v && open?.cover !== cover) v.load(); shapeGlassFrames(stage); };
+        const tidy = () => {
+          if (v && open?.cover !== cover) v.load();
+          if (vid) { vid.style.transition = ''; vid.style.opacity = ''; }
+          shapeGlassFrames(stage);
+        };
         if ('requestIdleCallback' in window) requestIdleCallback(tidy, { timeout: 300 }); else setTimeout(tidy, 120);
       });
     drag = { x: 0, y: 0, s: 1 };
