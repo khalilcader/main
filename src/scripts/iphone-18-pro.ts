@@ -220,8 +220,11 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
         float tHit = (900.0 - vP.z) / max(R.z, 0.05);
         vec2 h = vP.xy + R.xy * tHit;
         float d = dot(h, normalize(vec2(1.0, 0.62))) - 40.0;
-        float streak = exp(-d * d / (2.0 * 60.0 * 60.0)) * 0.05 + exp(-d * d / (2.0 * 12.0 * 12.0)) * 0.025;
-        float l = (key * 0.22 + stripLong * 0.14 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10 + streak;
+        float softbox = exp(-d * d / (2.0 * 95.0 * 95.0));
+        // Physically: glass reflects ~4% of what it faces head on, rising toward
+        // grazing angles (Fresnel). So the lights show as a faint, soft sheen over
+        // the screen straight on, and only brighten as the phone turns away.
+        float l = fres * (key * 3.0 + stripLong * 1.6 + broad * 0.3 + softbox * 0.55 + 0.12);
         gl_FragColor = vec4(vec3(l * uStrength), 1.0);
       }`,
   });
