@@ -118,12 +118,12 @@ function initMobile(stage: HTMLElement) {
   // (frame, gradient, camera); swipe it down (or tap the X, or press Esc) and
   // it shrinks back into its place.
   const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-  // A gentle spring for letting go (closing, or settling back): damping 0.78,
-  // ~2% overshoot, settled in ~0.45s; sampled into CSS linear(). Where
-  // linear() isn't supported, the plain ease.
-  const SPRING_MS = 620;
+  // A brisk spring for letting go (closing, or settling back), like iOS's:
+  // damping 0.8, ~1.5% overshoot, settled in ~0.25s; sampled into CSS
+  // linear(). Where linear() isn't supported, the plain ease.
+  const SPRING_MS = 420;
   const SPRING = (() => {
-    const z = 0.78, w = 13, wd = w * Math.sqrt(1 - z * z), n = 48, pts: string[] = [];
+    const z = 0.8, w = 20, wd = w * Math.sqrt(1 - z * z), n = 48, pts: string[] = [];
     for (let i = 0; i <= n; i++) {
       const t = (i / n) * SPRING_MS / 1000;
       const x = i === n ? 1 : 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
@@ -171,11 +171,11 @@ function initMobile(stage: HTMLElement) {
     Object.assign(cover.style, px(from));
     const to = target(a);
     scrim.hidden = false;
-    scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out', fill: 'both' });
+    scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'both' });
     title.replaceChildren(...Array.from(card.querySelector('.label-text')?.childNodes ?? []).map((n) => n.cloneNode(true)));
     bar.hidden = false; pin();
-    bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' });
-    const an = cover.animate([px(from), px(to)], { duration: reduce ? 0 : 450, easing: EASE });
+    bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    const an = cover.animate([px(from), px(to)], { duration: reduce ? 0 : 340, easing: EASE });
     Object.assign(cover.style, px(to));
     const v = cover.querySelector('video');
     open = { cover, ph, v, busy: true };
@@ -205,7 +205,7 @@ function initMobile(stage: HTMLElement) {
     const fromOpacity = getComputedStyle(scrim).opacity;
     scrim.getAnimations().forEach((x) => x.cancel());
     scrim.style.opacity = '';
-    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'both' })
+    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
     cover.getAnimations().forEach((x) => x.cancel());
     st.transformOrigin = '0 0';
@@ -278,7 +278,7 @@ function initMobile(stage: HTMLElement) {
     const was = open.cover.style.transform;
     drag = { x: 0, y: 0, s: 1 }; pose();
     open.cover.animate([{ transform: was }, { transform: 'none' }], { duration: reduce ? 0 : SPRING_MS, easing: SPRING });
-    scrim.animate([{ opacity: scrim.style.opacity || '1' }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    scrim.animate([{ opacity: scrim.style.opacity || '1' }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
     scrim.style.opacity = '';
   };
   scrim.addEventListener('pointerup', release);
