@@ -32,7 +32,8 @@ const CORNER_STEPS = 4;             // steps a cover's corners take between row 
 const HOVER_PLAY_DELAY = 180;       // ms the cursor rests on a cover before it plays
 // Safari redraws blurs and blended layers far more slowly than Chrome; it
 // gets a lighter version of the same look (html.safari, WorkStrip.astro).
-const SAFARI = /^((?!chrome|chromium|crios|fxios|android).)*safari/i.test(navigator.userAgent);
+// Every iOS browser is Safari underneath (Chrome, Firefox...: html.ios, set in Base.astro).
+const SAFARI = /^((?!chrome|chromium|crios|fxios|android).)*safari/i.test(navigator.userAgent) || document.documentElement.classList.contains('ios');
 if (SAFARI) document.documentElement.classList.add('safari');
 const GRID_FOCUS_FADE = 4.5;         // the grid lightbox clears the header sooner: gone a fifth of the way in
 // Focus-mode spacing (experiment):
