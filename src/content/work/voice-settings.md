@@ -16,7 +16,7 @@ cover:
     start: 8.2
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
-    rest: [0.5, 0.45, 1.05, -7, 3]   # thumbnail: the voice carousel, the phone turned a little
+    rest: [0.5, 0.5, 1, -7, 3]   # thumbnail: the whole phone, centred, on the voice carousel, turned a little
     # [seconds, x, y, zoom, yaw, pitch]: each interaction framed as before, the
     # phone leaning gently toward it (at most 9 degrees: enough to show its
     # edge and the light moving over the glass, never so much that the screen
