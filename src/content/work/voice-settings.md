@@ -10,9 +10,9 @@ cover:
   angle: 180
   alt: Voice settings in the Claude app, choosing a voice, its speed and how to talk
   video:
-    webm: images/work/voice-settings-4.webm
-    mp4: images/work/voice-settings-4.mp4
-    poster: images/work/voice-settings-4.jpg
+    webm: images/work/voice-settings-5.webm
+    mp4: images/work/voice-settings-5.mp4
+    poster: images/work/voice-settings-5.jpg
     start: 8.2
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
