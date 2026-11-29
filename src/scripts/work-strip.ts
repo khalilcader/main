@@ -189,7 +189,8 @@ function initMobile(stage: HTMLElement) {
     if (!open) return;
     const { cover, ph, v } = open; open = null;
     if (v) delete v.dataset.held;   // paused by hand in the player: let go of it
-    v?.pause();
+    // The video plays on until the cover lands: paused now, Safari would swap it
+    // for its still (a different frame) just as the cover starts to fly home.
     // One movement from exactly where it is (mid-drag: moved and shrunk) into
     // its slot in the list. The box keeps its full viewer size the whole way
     // and is only scaled, so nothing re-lays out (that made it wobble) and it
@@ -200,8 +201,11 @@ function initMobile(stage: HTMLElement) {
     const map = (r: { left: number; top: number; width: number }) =>
       `translate(${(r.left - box.left).toFixed(2)}px, ${(r.top - box.top).toFixed(2)}px) scale(${(r.width / box.width).toFixed(5)})`;
     bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).finished.then(() => { if (!open) bar.hidden = true; });
+    // Fade out from exactly where it is (a swipe has already faded it part way).
+    const fromOpacity = getComputedStyle(scrim).opacity;
     scrim.getAnimations().forEach((x) => x.cancel());
-    scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'both' })
+    scrim.style.opacity = '';
+    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
     cover.getAnimations().forEach((x) => x.cancel());
     st.transformOrigin = '0 0';
@@ -211,7 +215,7 @@ function initMobile(stage: HTMLElement) {
         cover.classList.remove('viewing');
         st.left = st.top = st.width = st.height = st.transform = st.transformOrigin = '';
         ph.remove();
-        if (v) v.load();   // back to the poster (the thumbnail)
+        if (v) { v.pause(); v.load(); }   // back to the poster (the thumbnail), now it has landed
         shapeGlassFrames(stage);
       });
     drag = { x: 0, y: 0, s: 1 };
@@ -262,7 +266,7 @@ function initMobile(stage: HTMLElement) {
     const a = hist[0], b = hist[hist.length - 1], dt = Math.max(1, b.t - a.t);
     const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
     const out = d > 0 ? (vx * drag.x + vy * drag.y) / d : 0;
-    if (d > 110 || (d > 16 && out > 0.35)) { scrim.style.opacity = ''; hide(); return; }
+    if (d > 110 || (d > 16 && out > 0.35)) { hide(); return; }   // (hide fades the scrim on from where the drag left it)
     if (d < 6) {
       drag = { x: 0, y: 0, s: 1 }; pose(); scrim.style.opacity = '';
       // A tap outside closes; one on the cover shows or hides its controls (player.ts).
