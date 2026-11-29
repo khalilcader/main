@@ -16,7 +16,7 @@ cover:
       mp4: images/work/settings-dark.mp4
       poster: images/work/settings-dark.jpg
     start: 4.5   # thumbnail: the theme menu open (Light ticked in the light film, Dark in the dark one)
-    rest: [0.5, 0.47, 1.07]   # the phone centred (zoomed in just enough to stay within the film)
+    rest: [0.5, 0.5, 1]   # the whole film
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
