@@ -52,10 +52,16 @@ function studio(renderer: THREE.WebGLRenderer) {
   return env;
 }
 
-export function mountPhone3D(frame: HTMLElement) {
+export interface Phone3D { destroy(): void }
+// still: draw the rest pose once (once its poster has loaded) and resolve;
+// the caller copies the picture and destroys it. firstFrame: told after the
+// first draw (phones swap their still for the live canvas then).
+export function mountPhone3D(frame: HTMLElement, opts: { still?: boolean; firstFrame?: () => void } = {}): Promise<Phone3D | null> {
   const video = frame.querySelector('video');
   const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d');
-  if (!video || !canvas) return Promise.resolve();
+  if (!video || !canvas) return Promise.resolve(null);
+  const ac = new AbortController(), on = { signal: ac.signal };
+  const observers: { disconnect(): void }[] = [];
   let keys: Key[] = [], rest: number[] | null = null;
   try {
     keys = JSON.parse(frame.dataset.camera3d || '[]');
@@ -63,8 +69,8 @@ export function mountPhone3D(frame: HTMLElement) {
   } catch { /* keep defaults */ }
 
   let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
-  catch { frame.classList.add('no-3d'); return Promise.resolve(); }   // no WebGL: the flat poster under it shows instead
+  try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.still }); }
+  catch { frame.classList.add('no-3d'); return Promise.resolve(null); }   // no WebGL: the flat poster under it shows instead
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
@@ -73,7 +79,8 @@ export function mountPhone3D(frame: HTMLElement) {
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  scene.environment = studio(renderer);
+  const env = studio(renderer);
+  scene.environment = env;
   const key = new THREE.DirectionalLight('#fff8ee', 2.2); key.position.set(-180, 270, 210);
     scene.add(key);
   const rim = new THREE.DirectionalLight('#ffffff', 0.9); rim.position.set(300, 30, 90); scene.add(rim);
@@ -101,16 +108,22 @@ export function mountPhone3D(frame: HTMLElement) {
   vtex.generateMipmaps = true; vtex.minFilter = THREE.LinearMipmapLinearFilter; vtex.anisotropy = aniso;
   let ptex: THREE.Texture | null = null;
   const loader = new THREE.TextureLoader();
+  let posterReady: () => void = () => {};
+  const posterLoaded = new Promise<void>((r) => { posterReady = r; });
   const loadPoster = () => {
-    const url = video.poster; if (!url) return;
-    loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; ptex?.dispose(); ptex = t; if (!showingVideo) { phone.setScreen(t); wake(); } });
+    const url = video.poster; if (!url) { posterReady(); return; }
+    loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; ptex?.dispose(); ptex = t; if (!showingVideo) { phone.setScreen(t); wake(); } posterReady(); }, undefined, () => posterReady());
   };
   let showingVideo = false;
   const useVideo = (on: boolean) => { showingVideo = on; phone.setScreen(on ? vtex : ptex); wake(); };
-  video.addEventListener('playing', () => useVideo(true));
-  video.addEventListener('seeked', () => { if (video.readyState >= 2) useVideo(true); });
-  video.addEventListener('emptied', () => useVideo(false));
-  new MutationObserver(loadPoster).observe(video, { attributes: true, attributeFilter: ['poster'] });   // light/dark swaps
+  if (!opts.still) {
+    video.addEventListener('playing', () => useVideo(true), on);
+    video.addEventListener('seeked', () => { if (video.readyState >= 2) useVideo(true); }, on);
+    video.addEventListener('emptied', () => useVideo(false), on);
+    // (a phone's live canvas starts on a cover that's already playing)
+    if (!video.paused && video.readyState >= 2) queueMicrotask(() => useVideo(true));
+  }
+  const mo = new MutationObserver(loadPoster); mo.observe(video, { attributes: true, attributeFilter: ['poster'] }); observers.push(mo);   // light/dark swaps
   loadPoster();
 
   // Size: the canvas fills the cover; the camera's distance puts the phone at FILL of its height at zoom 1.
@@ -130,12 +143,12 @@ export function mountPhone3D(frame: HTMLElement) {
   };
   let rt = 0;
   const resize = () => { clearTimeout(rt); rt = window.setTimeout(resizeNow, 140); };
-  new ResizeObserver(resize).observe(frame);
+  const ro = new ResizeObserver(resize); ro.observe(frame); observers.push(ro);
 
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
   const restPose: Pose = rest ? { x: rest[0], y: rest[1], z: rest[2], yaw: rest[3] ?? 0, pitch: rest[4] ?? 0 } : { x: 0.5, y: 0.5, z: 1, yaw: 0, pitch: 0 };
   const cur = { ...restPose };
-  let raf = 0, last = 0, visible = true, dirty = true, t0 = performance.now();
+  let raf = 0, last = 0, visible = true, dirty = true, first = true, t0 = performance.now();
   // A smooth clock for the shot: video.currentTime only moves when the video
   // shows a new frame (30 a second), so aiming straight at it made the camera
   // step every few display frames, which read as flicker. This one runs at the
@@ -167,35 +180,68 @@ export function mountPhone3D(frame: HTMLElement) {
     cam.position.set(fx, fy, base / zoom); cam.lookAt(fx, fy, 0);
     renderer.render(scene, cam);
     dirty = false;
+    if (first) { first = false; opts.firstFrame?.(); }
     const settled = Math.abs(tg.x - cur.x) < 1e-4 && Math.abs(tg.y - cur.y) < 1e-4 && Math.abs(tg.z - cur.z) < 1e-4 && Math.abs(tg.yaw - cur.yaw) < 1e-3 && Math.abs(tg.pitch - cur.pitch) < 1e-3;
     if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
   };
   // Asked to draw: now if it's on screen, else on coming back into view. A
   // WebGL canvas keeps its last picture, so scrolling past doesn't redraw it.
   function wake() { dirty = true; if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }
-  new IntersectionObserver(([e]) => {
+  const io = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     if (visible && (dirty || playing()) && !raf) { last = 0; raf = requestAnimationFrame(step); }
-  }).observe(frame);
-  video.addEventListener('play', () => { t0 = performance.now(); wake(); });
-  for (const e of ['pause', 'seeked', 'timeupdate']) video.addEventListener(e, wake);
+  });
+  if (!opts.still) {
+    io.observe(frame); observers.push(io);
+    video.addEventListener('play', () => { t0 = performance.now(); wake(); }, on);
+    for (const e of ['pause', 'seeked', 'timeupdate']) video.addEventListener(e, wake, on);
+  }
+  let gone = false;
+  const destroy = () => {
+    if (gone) return; gone = true;
+    cancelAnimationFrame(raf); raf = 0; clearTimeout(rt);
+    observers.forEach((o) => o.disconnect()); ac.abort();
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const mat of ([] as THREE.Material[]).concat((m.material as THREE.Material | THREE.Material[]) || [])) mat.dispose();
+    });
+    vtex.dispose(); ptex?.dispose(); env.dispose();
+    renderer.dispose(); renderer.forceContextLoss();
+  };
   // Compile its shaders off the main thread where the browser can
   // (KHR_parallel_shader_compile), then draw; so starting a phone doesn't stall.
-  return renderer.compileAsync(scene, cam).catch(() => {}).then(() => resizeNow());
+  // A still waits for its poster first, so the picture it leaves has the screen in it.
+  const ready = renderer.compileAsync(scene, cam).catch(() => {});
+  return (opts.still ? Promise.all([ready, posterLoaded]) : ready).then(() => {
+    if (gone) return null;
+    visible = true; resizeNow();
+    return { destroy };
+  });
 }
 
 // Each phone (WebGL context, shaders, model) is started one at a time in quiet
 // moments after the page loads, rather than all four at once; one about to
 // scroll into view jumps the queue.
+//
+// Phones: iOS gives a page little graphics memory and takes WebGL contexts
+// back without warning (the canvas just goes blank: covers, and the open
+// viewer, vanished). There each phone in the list is drawn once and kept as
+// a picture, its context released; only the cover that's open gets a live
+// one, released again once it's back in the list. If iOS takes that one
+// back, its picture shows instead.
 export function mountPhones3D(root: ParentNode = document) {
-  const queue = [...root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')];
+  const frames = [...root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')];
+  const phone = document.documentElement.classList.contains('mobile');
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
   const started = new Set<HTMLElement>();
   let busy = false;
-  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
+  const queue: HTMLElement[] = [...frames];
+  const run = (f: HTMLElement) => (phone ? still(f) : mountPhone3D(f).then(() => {}));
   const start = (f: HTMLElement) => {
     if (started.has(f)) return Promise.resolve();
     started.add(f); io.unobserve(f);
-    return mountPhone3D(f);
+    return run(f);
   };
   const next = () => {
     if (busy) return;
@@ -207,6 +253,69 @@ export function mountPhones3D(root: ParentNode = document) {
   const io = new IntersectionObserver((es) => {
     for (const e of es) if (e.isIntersecting) start(e.target as HTMLElement);
   }, { rootMargin: '100% 100%' });
-  queue.forEach((f) => io.observe(f));
+  frames.forEach((f) => io.observe(f));
   if (document.readyState === 'complete') next(); else addEventListener('load', next, { once: true });
+  if (phone) frames.forEach(liveWhenOpen);
+}
+
+// A fresh canvas in place of a used one (a released context can't be reused).
+function freshCanvas(frame: HTMLElement) {
+  const old = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!;
+  const c = document.createElement('canvas');
+  c.className = old.className; c.setAttribute('aria-hidden', 'true');
+  old.replaceWith(c);
+  return c;
+}
+function pictureOf(frame: HTMLElement) {
+  let img = frame.querySelector<HTMLImageElement>('img.phone-3d-still');
+  if (!img) {
+    img = document.createElement('img');
+    img.className = 'phone-3d phone-3d-still'; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+    frame.querySelector('canvas.phone-3d')!.before(img);
+  }
+  return img;
+}
+// The rest pose drawn once, kept as a picture, the context released.
+async function still(frame: HTMLElement) {
+  const h = await mountPhone3D(frame, { still: true });
+  if (!h) return;
+  const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!;
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+  h.destroy();
+  if (blob) {
+    const img = pictureOf(frame);
+    const old = img.src; img.src = URL.createObjectURL(blob);
+    if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+  }
+  // The picture shows; the canvas waits, empty (unless the cover opened while
+  // this was drawing: then a live phone has its own canvas already).
+  if (canvas.isConnected) freshCanvas(frame).style.visibility = 'hidden';
+  else { const img = frame.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img && frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!.style.visibility !== 'hidden') img.style.visibility = 'hidden'; }
+}
+// Open (its video plays): a live phone on a fresh canvas, shown over the
+// picture from its first frame. Back in the list (the video unloaded): released.
+function liveWhenOpen(frame: HTMLElement) {
+  const video = frame.querySelector('video');
+  if (!video) return;
+  let live: Phone3D | null = null, starting = false;
+  const end = () => {
+    live?.destroy(); live = null;
+    const c = freshCanvas(frame); c.style.visibility = 'hidden';
+    const img = frame.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img) img.style.visibility = '';
+  };
+  video.addEventListener('play', async () => {
+    if (live || starting) return;
+    starting = true;
+    const c = freshCanvas(frame); c.style.visibility = 'hidden';
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); });   // taken back by iOS: the picture again
+    const h = await mountPhone3D(frame, { firstFrame: () => {
+      c.style.visibility = '';
+      const img = frame.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img) img.style.visibility = 'hidden';
+    } });
+    starting = false;
+    if (!h) return;
+    if (video.paused && video.readyState === 0) { h.destroy(); end(); return; }   // closed while it was starting
+    live = h;
+  });
+  video.addEventListener('emptied', () => { if (live) end(); });
 }
