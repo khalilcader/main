@@ -235,6 +235,13 @@ const base = import.meta.env.BASE_URL;
     padding: calc(env(safe-area-inset-top, 0px) + var(--page-pad)) var(--page-pad) 0;
   }
   :global(.viewer-bar[hidden]) { display: none; }
+  /* Phones: the close button and title sit exactly where the header's avatar
+     and name are (the header doesn't move there), so opening and closing a
+     cover swaps one for the other in place. */
+  :global(html.mobile .viewer-bar) {
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--header-top) + var(--header-pad) + (var(--photo-height) - var(--button-size)) / 2);
+    gap: calc(var(--photo-width) + var(--space-3) - var(--button-size));
+  }
   :global(.viewer-title) {
     font-size: var(--focus-title-size); font-weight: var(--text-name-weight); letter-spacing: var(--text-name-tracking);
     line-height: 1; color: var(--color-fg); white-space: nowrap;
@@ -465,6 +472,9 @@ const base = import.meta.env.BASE_URL;
   :global(html.safari:not(.mobile)) .top-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-bg); }
   :global(.js) .top-scrim { display: block; }
   :global(html[data-grid-scrolled]) .top-scrim { opacity: calc(1 - var(--lb, 0)); }   /* fades out as a cover opens */
+  /* Phones: the bar comes in almost at once as the list starts to scroll, so
+     there's barely a fade. */
+  :global(html.mobile) .top-scrim { transition-duration: 0.12s; }
   :global(html[data-focus]) .top-scrim { transition: none; }   /* following the cover, not lagging behind it */
   .top-scrim::before {
     content: ""; position: absolute; inset: 0;
