@@ -232,7 +232,16 @@ function initMobile(stage: HTMLElement) {
     const v = cover.querySelector('video');
     open = { cover, ph, v, busy: true };
     an.finished.then(() => { if (open) open.busy = false; shapeGlassFrames(stage); });
-    if (v) { v.currentTime = 0; v.play().catch(() => {}); }
+    // From the moment its still shows (the cover's start), so opening sets the
+    // picture moving rather than cutting to the film's first frame; it loops
+    // round to the start from the end as usual.
+    if (v) {
+      const at = parseFloat(v.dataset.start || '0') || 0;
+      const seek = () => { if (Math.abs(v.currentTime - at) > 0.2) v.currentTime = Math.min(at, Math.max(0, (v.duration || at) - 0.1)); };
+      v.currentTime = at;   // (before it has loaded, this is where it starts)
+      v.addEventListener('loadedmetadata', seek, { once: true });
+      v.play().catch(() => {});
+    }
     blurOthers(card);
     document.documentElement.toggleAttribute('data-viewing', true);
   }
