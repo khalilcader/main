@@ -188,7 +188,6 @@ export function mountPhone3D(frame: HTMLElement) {
 // moments after the page loads, rather than all four at once; one about to
 // scroll into view jumps the queue.
 export function mountPhones3D(root: ParentNode = document) {
-  if (document.documentElement.classList.contains('off-3d')) return;   // temporary diagnostics (?off=3d)
   const queue = [...root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')];
   const started = new Set<HTMLElement>();
   let busy = false;

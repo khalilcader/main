@@ -1,4 +1,5 @@
 ---
+import fs from 'node:fs';
 // The device a screen recording plays in: Khalil's device frame image
 // (transparent screen) over the video. Sized in percentages so it scales with
 // the cover. The screen sits in the frame's opening, reaching a little under
@@ -45,6 +46,17 @@ const DEVICES = {
 };
 const { webm, mp4, poster, start = 0, camera, device = 'iphone', rest, dark, backdrop, finish } = Astro.props;
 const d = DEVICES[device];
+// Phones get each still at the size they show it (a "-m" copy, ~1/2.5 of the
+// pixels a side): full size, the covers' decoded images came to ~360 MB, past
+// what iOS gives a page, so it kept dropping and re-decoding them while
+// scrolling (flicker, dropped frames). Desktop keeps the full ones.
+const small = (u?: string) => {
+  if (!u) return u;
+  const m = u.replace(/\.(jpe?g|png|webp)$/, '-m.jpg');
+  const file = 'public/' + m.slice(import.meta.env.BASE_URL.length);
+  return m !== u && fs.existsSync(file) ? m : u;
+};
+const posterM = small(poster), darkPosterM = small(dark?.poster), backdropM = small(backdrop), darkBackdropM = small(dark?.backdrop);
 const frame = `${import.meta.env.BASE_URL}images/${d.src}`;
 const pct = (v: number, of: number) => `${(v / of * 100).toFixed(4)}%`;
 const shape = [
@@ -63,12 +75,12 @@ const restStyle = rest && !three ? (() => {
 })() : '';
 ---
 <div class="glass-frame" data-device={device} data-dark={dark ? '' : undefined} style={shape + restStyle} data-camera={!three && camera ? JSON.stringify(camera) : undefined} data-rest={!three && rest ? JSON.stringify(rest) : undefined} data-camera3d={three && camera ? JSON.stringify(camera) : undefined} data-rest3d={three && rest ? JSON.stringify(rest) : undefined} data-finish={three ? finish : undefined}>
-  {backdrop && <div class="extend" aria-hidden="true" style={dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}")` : `--extend-img: url("${backdrop}")`}></div>}
-  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${poster}"); --poster-dark: url("${dark.poster}")` : `--poster: url("${poster}")`}>
+  {backdrop && <div class="extend" aria-hidden="true" style={dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}"); --extend-light-m: url("${backdropM}"); --extend-dark-m: url("${darkBackdropM}")` : `--extend-full: url("${backdrop}"); --extend-full-m: url("${backdropM}")`}></div>}
+  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${poster}"); --poster-dark: url("${dark.poster}"); --poster-light-m: url("${posterM}"); --poster-dark-m: url("${darkPosterM}")` : `--poster-full: url("${poster}"); --poster-m: url("${posterM}")`}>
     <!-- Shows its poster (the `start` frame) until the cover is hovered or opened
          (work-strip.ts); preload none, so a dozen idle covers don't each hold a
          video decoder and its frames in GPU memory. -->
-    <video poster={poster} muted loop playsinline preload="none" data-start={start} data-light-poster={dark && poster} data-dark-poster={dark?.poster}>
+    <video poster={posterM} muted loop playsinline preload="none" data-start={start} data-poster-full={poster} data-light-poster={dark && poster} data-dark-poster={dark?.poster} data-light-poster-m={dark && posterM} data-dark-poster-m={dark && darkPosterM}>
       {webm && <source src={webm} type="video/webm" data-light-src={dark && webm} data-dark-src={dark?.webm} />}
       <source src={mp4} type="video/mp4" data-light-src={dark && mp4} data-dark-src={dark?.mp4} />
     </video>
@@ -146,9 +158,25 @@ const restStyle = rest && !three ? (() => {
   /* Behind the film, its background carried on past its edges (200px of the
      poster's 1231 x 1800 crop each side), so a thumbnail can show more of it. */
   .extend { position: absolute; inset: calc(-200 / 1800 * 100%) calc(-200 / 1231 * 100%); background: var(--extend-img) center / 100% 100% no-repeat; }
-  .extend { --extend-img: var(--extend-light); }
-  @media (prefers-color-scheme: dark) { :global(:root:not([data-scheme="light"])) .extend { --extend-img: var(--extend-dark); } }
-  :global(:root[data-scheme="dark"]) .extend { --extend-img: var(--extend-dark); }
+  /* (The stills come in as --*-full / --*-light / --*-dark, never as the
+     variable used, so the rules below, the phones' small copies included,
+     can choose between them: an inline --poster would beat any of them.) */
+  .extend { --extend-img: var(--extend-light, var(--extend-full)); }
+  .screen { --poster: var(--poster-full); }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-scheme="light"])) .extend { --extend-img: var(--extend-dark, var(--extend-full)); } }
+  :global(:root[data-scheme="dark"]) .extend { --extend-img: var(--extend-dark, var(--extend-full)); }
+  /* Phones: the small copies of the stills (see `small` above). */
+  @media (max-width: 639px) {
+    .extend { --extend-img: var(--extend-light-m, var(--extend-full-m)); }
+    :global(:root[data-scheme="dark"]) .extend { --extend-img: var(--extend-dark-m, var(--extend-full-m)); }
+    .screen { --poster: var(--poster-m, var(--poster-full)); }
+    .glass-frame[data-dark] .screen { --poster: var(--poster-light-m); }
+    :global(:root[data-scheme="dark"]) .glass-frame[data-dark] .screen { --poster: var(--poster-dark-m); }
+  }
+  @media (max-width: 639px) and (prefers-color-scheme: dark) {
+    :global(:root:not([data-scheme="light"])) .extend { --extend-img: var(--extend-dark-m, var(--extend-full-m)); }
+    :global(:root:not([data-scheme="light"])) .glass-frame[data-dark] .screen { --poster: var(--poster-dark-m); }
+  }
   /* The phone in 3D: the canvas fills the cover; the video plays on, unseen, as
      its screen (phone-3d.ts draws it). */
   .glass-frame[data-device="iphone-3d"] { left: 0; top: 0; transform: none; width: 100%; height: 100%; aspect-ratio: auto; filter: none; }
@@ -208,6 +236,11 @@ const restStyle = rest && !three ? (() => {
   // poster swapped to match, now and whenever the theme changes. One playing
   // carries on from the same moment in the other take.
   const root = document.documentElement;
+  // Phones: each video's poster is the small copy too (it's what the 3D phone draws at rest).
+  const phone = root.classList.contains('mobile');
+  // (The markup names the small copy, so a phone never fetches the full one;
+  // anything bigger gets the full still straight away.)
+  if (!phone) for (const v of document.querySelectorAll<HTMLVideoElement>('.glass-frame:not([data-dark]) video[data-poster-full]')) v.poster = v.dataset.posterFull!;
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => (root.dataset.scheme ? root.dataset.scheme === 'dark' : darkQuery.matches);
   const applyScheme = () => {
@@ -215,7 +248,7 @@ const restStyle = rest && !three ? (() => {
     for (const video of document.querySelectorAll<HTMLVideoElement>('.glass-frame[data-dark] video')) {
       if (video.dataset.scheme === scheme) continue;
       video.dataset.scheme = scheme;
-      video.poster = video.dataset[`${scheme}Poster`] || video.poster;
+      video.poster = (phone && video.dataset[`${scheme}PosterM`]) || video.dataset[`${scheme}Poster`] || video.poster;
       let live = false;
       for (const s of video.querySelectorAll('source')) {
         const url = s.dataset[`${scheme}Src`];

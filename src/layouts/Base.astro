@@ -48,9 +48,6 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
       // an iPhone isn't Safari by name, and got the heavy one (live shaders, live blurs).
       if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios', 'safari');
       phone.addEventListener('change', () => location.reload());
-      // Temporary, for finding what costs frames on a phone: ?off=3d and/or ?off=fx
-      // (comma-separated) switch a suspect off (styles in global.css, phone-3d.ts).
-      for (const k of (new URLSearchParams(location.search).get('off') || '').split(',')) if (k) document.documentElement.classList.add('off-' + k);
       try {
         // No theme switcher on phones: they follow the system.
         const t = phone.matches ? null : localStorage.getItem('theme');
