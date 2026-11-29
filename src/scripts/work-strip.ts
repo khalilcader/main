@@ -175,13 +175,18 @@ function initMobile(stage: HTMLElement) {
     const { cover, ph, v } = open; open = null;
     if (v) delete v.dataset.held;   // paused by hand in the player: let go of it
     v?.pause();
-    const from = rectOf(cover), to = rectOf(ph);
+    // From where it sits in layout (its own box), carrying the drag's offset
+    // and shrink, so a swipe hands straight over to the flight home.
+    const st = cover.style;
+    const from = { left: parseFloat(st.left) || 0, top: parseFloat(st.top) || 0, width: parseFloat(st.width) || 0, height: parseFloat(st.height) || 0 };
+    const to = rectOf(ph);
+    const posed = drag.x || drag.y || drag.s !== 1 ? `translate(${drag.x}px, ${drag.y}px) scale(${drag.s})` : 'none';
     bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).finished.then(() => { if (!open) bar.hidden = true; });
     scrim.getAnimations().forEach((x) => x.cancel());
     scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
     cover.style.transform = '';
-    cover.animate([{ ...px(from), transform: dragY ? `translateY(${dragY}px)` : 'none' }, { ...px(to), transform: 'none' }], { duration: reduce ? 0 : 400, easing: EASE })
+    cover.animate([{ ...px(from), transform: posed }, { ...px(to), transform: 'none' }], { duration: reduce ? 0 : 400, easing: EASE })
       .finished.then(() => {
         cover.classList.remove('viewing');
         cover.style.left = cover.style.top = cover.style.width = cover.style.height = '';
@@ -190,39 +195,63 @@ function initMobile(stage: HTMLElement) {
         shapeGlassFrames(stage);
       });
     Object.assign(cover.style, px(to));
-    dragY = 0;
+    drag = { x: 0, y: 0, s: 1 };
     document.documentElement.toggleAttribute('data-viewing', false);
   }
-  // Swipe down to close: the cover follows the finger and the page shows through.
-  let dragY = 0, y0 = 0, t0 = 0, dragging = false;
+  // Swipe away to close, in any direction, as a photo closes on iOS: the cover
+  // follows the finger freely, shrinking a little and letting the page show
+  // through the further it goes; a flick or a long enough drag sends it home,
+  // anything less springs it back.
+  let drag = { x: 0, y: 0, s: 1 };
+  let x0 = 0, y0 = 0, dragging = false;
+  let hist: { x: number; y: number; t: number }[] = [];
+  const pose = () => {
+    if (!open) return;
+    open.cover.style.transformOrigin = '50% 50%';
+    open.cover.style.transform = drag.x || drag.y || drag.s !== 1 ? `translate(${drag.x}px, ${drag.y}px) scale(${drag.s})` : '';
+  };
   scrim.addEventListener('pointerdown', (e) => {
     if (!open || open.busy || (e.target as Element).closest('button')) return;
-    dragging = true; y0 = e.clientY; t0 = performance.now(); dragY = 0;
+    dragging = true; x0 = e.clientX; y0 = e.clientY; drag = { x: 0, y: 0, s: 1 };
+    hist = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+    open.cover.getAnimations().forEach((x) => x.cancel());
     scrim.setPointerCapture(e.pointerId);
   });
   scrim.addEventListener('pointermove', (e) => {
     if (!dragging || !open) return;
-    const raw = e.clientY - y0;
-    dragY = raw > 0 ? raw : -Math.sqrt(-raw) * 2;
-    open.cover.style.transform = `translateY(${dragY}px)`;
+    const dx = e.clientX - x0, dy = e.clientY - y0, d = Math.hypot(dx, dy);
+    const k = Math.min(1, d / (Math.min(innerWidth, innerHeight) * 1.2));
+    drag = { x: dx, y: dy, s: 1 - 0.28 * k };
+    pose();
+    const now = performance.now();
+    hist.push({ x: e.clientX, y: e.clientY, t: now });
+    while (hist.length > 2 && now - hist[0].t > 90) hist.shift();
     scrim.getAnimations().forEach((x) => x.cancel());
-    scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, dragY) / (innerHeight * 0.6)));
+    scrim.style.opacity = String(Math.max(0, 1 - d / (Math.min(innerWidth, innerHeight) * 0.9)));
   });
   const release = (e: PointerEvent) => {
     if (!dragging || !open) return;
     dragging = false;
-    const v = dragY / Math.max(1, performance.now() - t0);
-    if (dragY > 100 || (dragY > 20 && v > 0.5)) { scrim.style.opacity = ''; hide(); return; }
-    if (Math.abs(dragY) < 6) {
-      dragY = 0; open.cover.style.transform = ''; scrim.style.opacity = '';
+    const d = Math.hypot(drag.x, drag.y);
+    // Speed over the last ~90ms, along the drag's direction (a flick back toward
+    // the centre doesn't count).
+    const a = hist[0], b = hist[hist.length - 1], dt = Math.max(1, b.t - a.t);
+    const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+    const out = d > 0 ? (vx * drag.x + vy * drag.y) / d : 0;
+    if (d > 110 || (d > 16 && out > 0.35)) { scrim.style.opacity = ''; hide(); return; }
+    if (d < 6) {
+      drag = { x: 0, y: 0, s: 1 }; pose(); scrim.style.opacity = '';
       // A tap outside closes; one on the cover shows or hides its controls (player.ts).
       const r = open.cover.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) hide();
       else dispatchEvent(new Event('cover-tap'));
       return;
     }
-    open.cover.animate([{ transform: `translateY(${dragY}px)` }, { transform: 'none' }], { duration: 300, easing: EASE });
-    open.cover.style.transform = ''; scrim.style.opacity = ''; dragY = 0;
+    const was = open.cover.style.transform;
+    drag = { x: 0, y: 0, s: 1 }; pose();
+    open.cover.animate([{ transform: was }, { transform: 'none' }], { duration: 380, easing: EASE });
+    scrim.animate([{ opacity: scrim.style.opacity || '1' }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    scrim.style.opacity = '';
   };
   scrim.addEventListener('pointerup', release);
   scrim.addEventListener('pointercancel', release);
