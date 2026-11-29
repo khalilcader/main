@@ -80,13 +80,20 @@ function outline(w: number, h: number, n = 24): THREE.Vector2[] {
   return pts;
 }
 function offset(pts: THREE.Vector2[], d: number): THREE.Vector2[] {
+  // Each point moves along the bisector of its two edges, scaled so both edges
+  // move exactly d (a parallel offset). Taking the direction from the chord
+  // between its neighbours instead tilted it where a corner's last point
+  // meets a long straight side, and the screen's edge jogged there.
   if (!d) return pts.map((p) => p.clone());
   const n = pts.length, out: THREE.Vector2[] = [];
+  const nrm = (a: THREE.Vector2, b: THREE.Vector2) => { const t = new THREE.Vector2().subVectors(b, a).normalize(); return new THREE.Vector2(t.y, -t.x); };   // outward for a counter-clockwise loop
   for (let i = 0; i < n; i++) {
-    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-    const t = new THREE.Vector2().subVectors(b, a).normalize();
-    const nrm = new THREE.Vector2(t.y, -t.x);   // outward for a counter-clockwise loop
-    out.push(pts[i].clone().addScaledVector(nrm, -d));
+    const a = pts[(i - 1 + n) % n], p = pts[i], b = pts[(i + 1) % n];
+    const n1 = nrm(a, p), n2 = nrm(p, b);
+    const m = new THREE.Vector2().addVectors(n1, n2);
+    const k = m.lengthSq() > 1e-12 ? m.normalize() : n1;
+    const cos = Math.max(0.2, k.dot(n1));
+    out.push(p.clone().addScaledVector(k, -d / cos));
   }
   return out;
 }
