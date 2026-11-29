@@ -15,20 +15,23 @@ cover:
     mp4: images/work/change-icon-5.mp4
     poster: images/work/change-icon-5.jpg
     start: 9
-    device: iphone   # the recording cropped to its screen, in our frame
-    rest: [0.5, 0.66, 1.25]   # thumbnail: the Choose Icon sheet, backdrop below the phone
-    # [seconds, x, y, zoom]: the lower half, where it all happens (the dock,
-    # the menu, the sheet), backdrop showing below the phone.
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.5, 1, -7, 3]   # thumbnail: the whole phone, centred, on the Choose Icon sheet, turned a little
+    # [seconds, x, y, zoom, yaw, pitch]: the lower half, where it all happens
+    # (the dock, the menu, the sheet), the phone leaning gently toward each
+    # step (at most 7 degrees); the sheet, where the reading happens, straight
+    # on. Turns change only with a move; the loop ends on its first pose.
     camera:
-      - [0, 0.5, 0.5, 1]
-      - [1.8, 0.5, 0.5, 1]
-      - [2.8, 0.5, 0.64, 1.25]     # long-press the icon: the menu
-      - [7, 0.5, 0.64, 1.25]
-      - [7.8, 0.5, 0.66, 1.25]     # the Choose Icon sheet
-      - [11, 0.5, 0.66, 1.25]
-      - [12, 0.5, 0.64, 1.25]      # the new icon in the dock
-      - [13.8, 0.5, 0.6, 1.15]
-      - [14.6, 0.5, 0.5, 1]
+      - [0, 0.5, 0.5, 1, -7, 3]
+      - [1.8, 0.5, 0.5, 1, -7, 3]
+      - [2.8, 0.5, 0.62, 1.2, 6, -3]     # long-press the icon: the menu, leaning toward it
+      - [7, 0.5, 0.62, 1.2, 6, -3]
+      - [7.8, 0.5, 0.64, 1.2, 0, 0]      # the Choose Icon sheet, straight on
+      - [11, 0.5, 0.64, 1.2, 0, 0]
+      - [12, 0.5, 0.62, 1.2, -5, -2]     # the new icon in the dock
+      - [13.8, 0.5, 0.58, 1.12, -5, -2]
+      - [14.6, 0.5, 0.5, 1, -7, 3]
 ---
 
 Placeholder case study.
