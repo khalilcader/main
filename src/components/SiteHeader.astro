@@ -125,6 +125,10 @@ const { tools = true } = Astro.props;
      header the containing block for the fixed close chip and shift it. */
   .site-header { transition: top var(--header-collapse-duration) var(--header-collapse-ease); }
   :global(html[data-grid-scrolled]) .site-header { top: env(safe-area-inset-top, 0px); }
+  /* Phones: a cover open puts its close button and title in the header's
+     place; the header steps aside quickly so they swap, not overlap. */
+  :global(html.mobile) .site-header { transition: top var(--header-collapse-duration) var(--header-collapse-ease), opacity 0.12s ease-out; }
+  :global(html.mobile[data-viewing]) .site-header { opacity: 0; pointer-events: none; }
 
   .who {
     display: flex; align-items: center; gap: var(--space-3);

@@ -152,7 +152,9 @@ function initMobile(stage: HTMLElement) {
   let open: null | { cover: HTMLElement; ph: HTMLElement; v: HTMLVideoElement | null; busy: boolean } = null;
   const rectOf = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
   const target = (a: number) => {
-    const pad = 12, top = 64, bottom = 32;
+    // Below the header row (where the close button and title sit, in the header's place).
+    const css = getComputedStyle(document.documentElement), num = (n: string) => parseFloat(css.getPropertyValue(n)) || 0;
+    const pad = 12, top = num('--header-top') + num('--header-pad') + num('--photo-height') + 12, bottom = 32;
     let w = innerWidth - 2 * pad, h = w / a;
     const maxH = innerHeight - top - bottom;
     if (h > maxH) { h = maxH; w = h * a; }
@@ -174,7 +176,7 @@ function initMobile(stage: HTMLElement) {
     scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'both' });
     title.replaceChildren(...Array.from(card.querySelector('.label-text')?.childNodes ?? []).map((n) => n.cloneNode(true)));
     bar.hidden = false; pin();
-    bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
     // Laid out at its full viewer size at once and scaled up from its spot in
     // the list: only a transform animates (no re-layout of the cover, its
     // canvas or its clip each frame), and it's sharp from the first frame.
@@ -207,12 +209,12 @@ function initMobile(stage: HTMLElement) {
     const now = cover.getBoundingClientRect(), to = rectOf(ph);
     const map = (r: { left: number; top: number; width: number }) =>
       `translate(${(r.left - box.left).toFixed(2)}px, ${(r.top - box.top).toFixed(2)}px) scale(${(r.width / box.width).toFixed(5)})`;
-    bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).finished.then(() => { if (!open) bar.hidden = true; });
+    bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out' }).finished.then(() => { if (!open) bar.hidden = true; });
     // Fade out from exactly where it is (a swipe has already faded it part way).
     const fromOpacity = getComputedStyle(scrim).opacity;
     scrim.getAnimations().forEach((x) => x.cancel());
     scrim.style.opacity = '';
-    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'both' })
+    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
     cover.getAnimations().forEach((x) => x.cancel());
     st.transformOrigin = '0 0';
