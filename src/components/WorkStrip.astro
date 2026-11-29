@@ -88,9 +88,6 @@ const base = import.meta.env.BASE_URL;
      the stage: inside it, Chrome stopped blurring what's behind it. It fades
      out as a cover opens (work-strip.ts sets --lb). -->
 <div class="top-scrim" aria-hidden="true"></div>
-<!-- Phones: in place of the frosted bar, a progressive blur down from the top
-     (as the desktop row's edges), strongest behind the header. -->
-<div class="top-fade" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="edge l" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="edge r" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
@@ -485,28 +482,6 @@ const base = import.meta.env.BASE_URL;
      over the moving covers). Phones keep the frosted bar, Safari included. */
   :global(html.safari:not(.mobile)) .top-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-bg); }
   :global(.js) .top-scrim { display: block; }
-  /* Phones: a progressive blur instead: five stacked backdrop blurs, each
-     stronger than the last, masked to overlapping bands so the blur eases
-     from strong behind the header to nothing just below it, with the page
-     colour faded in at the very top. Only once the list has scrolled. */
-  .top-fade { display: none; }
-  :global(html.js.mobile) .top-scrim { display: none; }
-  :global(html.js.mobile) .top-fade {
-    display: block; position: fixed; left: 0; right: 0; top: 0; z-index: 25; pointer-events: none;
-    height: calc(env(safe-area-inset-top, 0px) + var(--header-top) + var(--header-pad) * 2 + var(--photo-height) + 40px);
-    opacity: 0; transition: opacity 0.12s ease-out;
-  }
-  :global(html.mobile[data-grid-scrolled]) .top-fade { opacity: 1; }
-  .top-fade i { position: absolute; inset: 0; display: block; -webkit-backdrop-filter: blur(var(--b)); backdrop-filter: blur(var(--b)); }
-  .top-fade i:nth-child(1) { --b: 1px;  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); }
-  .top-fade i:nth-child(2) { --b: 2px;  -webkit-mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); }
-  .top-fade i:nth-child(3) { --b: 4px;  -webkit-mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); }
-  .top-fade i:nth-child(4) { --b: 8px;  -webkit-mask-image: linear-gradient(to top, transparent 60%, #000 80%, #000 100%); mask-image: linear-gradient(to top, transparent 60%, #000 80%, #000 100%); }
-  .top-fade i:nth-child(5) { --b: 16px; -webkit-mask-image: linear-gradient(to top, transparent 75%, #000 95%); mask-image: linear-gradient(to top, transparent 75%, #000 95%); }
-  .top-fade::after {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-bg) 85%, transparent) 0%, color-mix(in srgb, var(--color-bg) 55%, transparent) 50%, transparent 100%);
-  }
   :global(html[data-grid-scrolled]) .top-scrim { opacity: calc(1 - var(--lb, 0)); }   /* fades out as a cover opens */
   /* Phones: the bar comes in almost at once as the list starts to scroll, so
      there's barely a fade. */
