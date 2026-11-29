@@ -255,8 +255,21 @@ export function mountPhones3D(root: ParentNode = document) {
   const io = new IntersectionObserver((es) => {
     for (const e of es) if (e.isIntersecting) start(e.target as HTMLElement);
   }, { rootMargin: '100% 100%' });
-  frames.forEach((f) => io.observe(f));
-  if (document.readyState === 'complete') next(); else addEventListener('load', next, { once: true });
+  // Desktop: nothing starts until the covers have slid in (work-strip.ts
+  // sends work:entered; at most 4s): building a phone mid-entrance stuttered
+  // it. Until then each shows its poster. Phones draw their pictures straight
+  // away (the list's entrance waits for those).
+  const begin = () => {
+    frames.forEach((f) => io.observe(f));
+    if (document.readyState === 'complete') next(); else addEventListener('load', next, { once: true });
+  };
+  if (phone) begin();
+  else {
+    let go = false;
+    const once = () => { if (!go) { go = true; begin(); } };
+    addEventListener('work:entered', once, { once: true });
+    setTimeout(once, 4000);
+  }
   if (phone) frames.forEach(liveWhenOpen);
 }
 

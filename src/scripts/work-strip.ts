@@ -1551,22 +1551,51 @@ function init(stage: HTMLElement) {
   layout();
   applyEdges();
   mountCameras(stage);
-  for (const c of cards) {
+  // Cover backgrounds: the ones in or near view start now; the rest one at a
+  // time in quiet moments (their CSS gradient, in the same colours, shows
+  // until then), rather than all 24 drawing at once during the entrance.
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60));
+  const mountShader = (c: typeof cards[number]) => {
     const cv = c.el.querySelector<HTMLCanvasElement>('canvas[data-shader]');
-    if (!cv) continue;
+    if (!cv || c.shader) return;
     try { c.shader = mountBackdrop(cv); } catch (err) { console.warn('Backdrop shader failed', err); }
-  }
+  };
+  const later = cards.filter((c) => c.row.x >= vw * 1.5);
+  cards.filter((c) => c.row.x < vw * 1.5).forEach(mountShader);
+  const nextShader = () => { const c = later.shift(); if (!c) return; mountShader(c); idle(nextShader); };
   S.big.pos = S.big.min;
-  const t0 = performance.now();
+  // Entrance: covers start spread apart and slide together into the row,
+  // the nearest ones first. Held (unseen) until the first covers' stills are
+  // decoded (at most 1.2s), so none slides in blank or pops in mid-flight.
   for (const c of cards) {
-    // Entrance: covers start spread apart and slide together into the row,
-    // the nearest ones first.
     const r = c.row, spread = reduce ? 0 : (r.x - pad) * 1.6 + vw * 0.35;
     c.x.snap(r.x + spread); c.y.snap(r.y); c.w.snap(r.w); c.h.snap(r.h);
-    c.hold = { ...r, x: r.x + spread }; c.delay = t0 + (reduce ? 0 : 150 + c.i * 40);
-    c.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 0 : 600, delay: reduce ? 0 : 100 + c.i * 40, fill: 'both' })
-      .finished.then((an) => an.cancel());
+    c.hold = { ...r, x: r.x + spread }; c.delay = Infinity;
+    c.el.style.opacity = '0';
   }
+  const urls = new Set<string>();
+  for (const c of cards.filter((c) => c.row.x < vw)) {
+    c.el.querySelectorAll<HTMLElement>('.screen, .extend').forEach((el) => {
+      const m = /url\(["']?([^"')]+)/.exec(getComputedStyle(el).backgroundImage || '');
+      if (m) urls.add(m[1]);
+    });
+  }
+  const decoded = [...urls].map((u) => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); });
+  Promise.race([Promise.all(decoded), new Promise((r) => setTimeout(r, 1200))]).then(() => {
+    const t0 = performance.now();
+    let last = 0;
+    for (const c of cards) {
+      c.delay = t0 + (reduce ? 0 : 150 + c.i * 40);
+      c.el.style.opacity = '';
+      const delay = reduce ? 0 : 100 + c.i * 40;
+      if (c.row.x < vw) last = Math.max(last, delay + 600);
+      c.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 0 : 600, delay, fill: 'both' })
+        .finished.then((an) => an.cancel());
+    }
+    wake();
+    // In: the heavier things (3D phones, the remaining backgrounds) may start.
+    setTimeout(() => { dispatchEvent(new Event('work:entered')); idle(nextShader); }, reduce ? 0 : last + 100);
+  });
   window.addEventListener('resize', layout);
   wake();
 }
