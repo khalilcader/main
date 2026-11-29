@@ -43,8 +43,10 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
       // scripts/work-strip.ts). Crossing the breakpoint reloads into the other.
       const phone = matchMedia('(max-width: 639px)');
       if (phone.matches) document.documentElement.classList.add('mobile');
-      // Every iOS browser draws with Safari's engine (html.ios; iPads report as Macs with touch).
-      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios');
+      // Every iOS browser draws with Safari's engine (html.ios; iPads report as Macs with touch),
+      // so each gets Safari's lighter version of the site too (html.safari): Chrome on
+      // an iPhone isn't Safari by name, and got the heavy one (live shaders, live blurs).
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios', 'safari');
       phone.addEventListener('change', () => location.reload());
       try {
         // No theme switcher on phones: they follow the system.
