@@ -15,21 +15,23 @@ cover:
     mp4: images/work/streaming-6.mp4
     poster: images/work/streaming-6.jpg
     start: 7.4
-    device: iphone
-    rest: [0.5, 0.5, 1]   # thumbnail: the whole phone, the text fully streamed in
-    # [seconds, x, y, zoom]: the text streaming in, the sliders being tuned,
-    # then streaming again, with the whole phone at the start and end so the
-    # loop is seamless.
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.5, 1, -5, 2]   # thumbnail: the whole phone, the text fully streamed in, turned just enough to show its side and buttons
+    # [seconds, x, y, zoom, yaw, pitch]: the whole phone a little turned at the
+    # start and end (its edge and buttons catch the light), straight on and in
+    # close while the text streams and the sliders are tuned. Moves are long and
+    # eased; the turn holds still while a shot holds.
     camera:
-      - [0, 0.5, 0.5, 1]
-      - [1.0, 0.5, 0.5, 1]
-      - [2.2, 0.5, 0.32, 1.3]      # the text streams in
-      - [6.2, 0.5, 0.35, 1.3]
-      - [7.8, 0.5, 0.76, 1.3]      # tuning the sliders
-      - [14.2, 0.5, 0.76, 1.3]
-      - [15.8, 0.5, 0.32, 1.3]     # streaming again
-      - [18.6, 0.5, 0.35, 1.3]
-      - [19.7, 0.5, 0.5, 1]
+      - [0, 0.5, 0.5, 1, -5, 2]
+      - [1.2, 0.5, 0.5, 1.01, -5, 2]
+      - [3.0, 0.5, 0.32, 1.25, 0, 0]   # the text streams in
+      - [6.2, 0.5, 0.34, 1.26, 0, 0]
+      - [8.0, 0.5, 0.74, 1.25, 0, 0]   # tuning the sliders
+      - [14.0, 0.5, 0.75, 1.26, 0, 0]
+      - [15.8, 0.5, 0.32, 1.25, 0, 0]  # streaming again
+      - [18.0, 0.5, 0.34, 1.26, 0, 0]
+      - [19.7, 0.5, 0.5, 1, -5, 2]
 ---
 
 Placeholder case study.

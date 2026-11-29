@@ -220,7 +220,7 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
         float tHit = (900.0 - vP.z) / max(R.z, 0.05);
         vec2 h = vP.xy + R.xy * tHit;
         float d = dot(h, normalize(vec2(1.0, 0.62))) - 40.0;
-        float streak = exp(-d * d / (2.0 * 60.0 * 60.0)) * 0.10 + exp(-d * d / (2.0 * 12.0 * 12.0)) * 0.05;
+        float streak = exp(-d * d / (2.0 * 60.0 * 60.0)) * 0.05 + exp(-d * d / (2.0 * 12.0 * 12.0)) * 0.025;
         float l = (key * 0.22 + stripLong * 0.14 + broad * 0.025) * (0.6 + fres * 2.0) + fres * 0.10 + streak;
         gl_FragColor = vec4(vec3(l * uStrength), 1.0);
       }`,
