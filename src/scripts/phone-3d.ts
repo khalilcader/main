@@ -55,7 +55,7 @@ function studio(renderer: THREE.WebGLRenderer) {
 export function mountPhone3D(frame: HTMLElement) {
   const video = frame.querySelector('video');
   const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d');
-  if (!video || !canvas) return;
+  if (!video || !canvas) return Promise.resolve();
   let keys: Key[] = [], rest: number[] | null = null;
   try {
     keys = JSON.parse(frame.dataset.camera3d || '[]');
@@ -64,10 +64,12 @@ export function mountPhone3D(frame: HTMLElement) {
 
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
-  catch { frame.classList.add('no-3d'); return; }   // no WebGL: the flat poster under it shows instead
+  catch { frame.classList.add('no-3d'); return Promise.resolve(); }   // no WebGL: the flat poster under it shows instead
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+  // The soft shadow (a blurred VSM pass) is redrawn only when the phone moves.
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
@@ -124,7 +126,7 @@ export function mountPhone3D(frame: HTMLElement) {
     renderer.setSize(W, H, false);   // (this clears the canvas, so draw straight after, before it paints)
     cam.aspect = W / H; cam.updateProjectionMatrix();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    step(performance.now());
+    if (visible) step(performance.now()); else dirty = true;
   };
   let rt = 0;
   const resize = () => { clearTimeout(rt); rt = window.setTimeout(resizeNow, 140); };
@@ -133,7 +135,7 @@ export function mountPhone3D(frame: HTMLElement) {
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
   const restPose: Pose = rest ? { x: rest[0], y: rest[1], z: rest[2], yaw: rest[3] ?? 0, pitch: rest[4] ?? 0 } : { x: 0.5, y: 0.5, z: 1, yaw: 0, pitch: 0 };
   const cur = { ...restPose };
-  let raf = 0, last = 0, visible = true, t0 = performance.now();
+  let raf = 0, last = 0, visible = true, dirty = true, t0 = performance.now();
   // A smooth clock for the shot: video.currentTime only moves when the video
   // shows a new frame (30 a second), so aiming straight at it made the camera
   // step every few display frames, which read as flicker. This one runs at the
@@ -158,20 +160,53 @@ export function mountPhone3D(frame: HTMLElement) {
     const zoom = cur.z * (1 + 0.012 * Math.sin(b * 0.55));
     // The turn is set per shot and held still between moves (a constant drift
     // slid the rim's highlight across pixels, which flickered).
-    phone.group.rotation.set(cur.pitch * Math.PI / 180, -cur.yaw * Math.PI / 180, 0, 'YXZ');
+    const rx = cur.pitch * Math.PI / 180, ry = -cur.yaw * Math.PI / 180;
+    if (rx !== phone.group.rotation.x || ry !== phone.group.rotation.y) renderer.shadowMap.needsUpdate = true;
+    phone.group.rotation.set(rx, ry, 0, 'YXZ');
     const fy = (0.5 - cur.y) * L, fx = (cur.x - 0.5) * 71.85;
     cam.position.set(fx, fy, base / zoom); cam.lookAt(fx, fy, 0);
     renderer.render(scene, cam);
+    dirty = false;
     const settled = Math.abs(tg.x - cur.x) < 1e-4 && Math.abs(tg.y - cur.y) < 1e-4 && Math.abs(tg.z - cur.z) < 1e-4 && Math.abs(tg.yaw - cur.yaw) < 1e-3 && Math.abs(tg.pitch - cur.pitch) < 1e-3;
     if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
   };
-  function wake() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(frame);
+  // Asked to draw: now if it's on screen, else on coming back into view. A
+  // WebGL canvas keeps its last picture, so scrolling past doesn't redraw it.
+  function wake() { dirty = true; if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (visible && (dirty || playing()) && !raf) { last = 0; raf = requestAnimationFrame(step); }
+  }).observe(frame);
   video.addEventListener('play', () => { t0 = performance.now(); wake(); });
   for (const e of ['pause', 'seeked', 'timeupdate']) video.addEventListener(e, wake);
-  resizeNow();
+  // Compile its shaders off the main thread where the browser can
+  // (KHR_parallel_shader_compile), then draw; so starting a phone doesn't stall.
+  return renderer.compileAsync(scene, cam).catch(() => {}).then(() => resizeNow());
 }
 
+// Each phone (WebGL context, shaders, model) is started one at a time in quiet
+// moments after the page loads, rather than all four at once; one about to
+// scroll into view jumps the queue.
 export function mountPhones3D(root: ParentNode = document) {
-  for (const f of root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')) mountPhone3D(f);
+  const queue = [...root.querySelectorAll<HTMLElement>('.glass-frame[data-device="iphone-3d"]')];
+  const started = new Set<HTMLElement>();
+  let busy = false;
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
+  const start = (f: HTMLElement) => {
+    if (started.has(f)) return Promise.resolve();
+    started.add(f); io.unobserve(f);
+    return mountPhone3D(f);
+  };
+  const next = () => {
+    if (busy) return;
+    const f = queue.find((q) => !started.has(q));
+    if (!f) return;
+    busy = true;
+    idle(() => start(f).finally(() => { busy = false; next(); }));
+  };
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) start(e.target as HTMLElement);
+  }, { rootMargin: '100% 100%' });
+  queue.forEach((f) => io.observe(f));
+  if (document.readyState === 'complete') next(); else addEventListener('load', next, { once: true });
 }
