@@ -11,14 +11,12 @@ cover:
     webm: images/work/tab-bar.webm
     mp4: images/work/tab-bar.mp4
     poster: images/work/tab-bar.jpg
-    backdrop: images/work/tab-bar-backdrop-3.jpg   # the film's background carried on past its edges, so the thumbnail can show more of it
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/tab-bar-dark.webm
       mp4: images/work/tab-bar-dark.mp4
       poster: images/work/tab-bar-dark.jpg
-      backdrop: images/work/tab-bar-dark-backdrop-3.jpg
     start: 22.5
-    rest: [0.5945, 0.5305, 1.05]   # thumbnail: the Projects tab's menu over the tab bar, the phone's bottom-right corner with a wide, even band of yellow beside and below it (mirroring Attach Menu's); the chat text runs off the left
+    rest: [0.524, 0.524, 1.05]   # thumbnail: the Projects tab's menu over the tab bar, within the film (no extended background: its edge showed as a seam)
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
