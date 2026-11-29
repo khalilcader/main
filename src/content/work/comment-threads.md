@@ -11,9 +11,9 @@ cover:
   palette: sand
   alt: Figma on iPhone, swiping a comment thread for quick actions, then paging between threads in a sheet over the canvas
   video:
-    webm: images/work/comment-threads-2.webm
-    mp4: images/work/comment-threads-2.mp4
-    poster: images/work/comment-threads-2.jpg
+    webm: images/work/comment-threads-3.webm
+    mp4: images/work/comment-threads-3.mp4
+    poster: images/work/comment-threads-3.jpg
     start: 9
     rest: [0.5, 0.6, 1.25]   # thumbnail: thread #16 in its sheet over the canvas, backdrop below the phone
     # [seconds, x, y, zoom]: the clip starts at 0:19 of the recording. Shots
