@@ -79,10 +79,3 @@ a { color: inherit; }
   overflow: visible; pointer-events: none;
   fill: none; stroke: var(--surface-border, transparent);
 }
-
-/* Temporary diagnostics (?off=3d, ?off=fx; Base.astro): switch a suspect off. */
-html.off-3d .glass-frame[data-device="iphone-3d"] canvas.phone-3d { display: none !important; }
-html.off-3d .glass-frame[data-device="iphone-3d"] .screen { inset: 4% 22% !important; background: var(--poster) center / contain no-repeat !important; border-radius: 0 !important; }
-html.off-fx .glass-frame { filter: none !important; }
-html.off-fx .cover { clip-path: none !important; }
-html.off-fx * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
