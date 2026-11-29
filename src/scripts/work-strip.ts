@@ -194,6 +194,7 @@ function initMobile(stage: HTMLElement) {
   function hide() {
     if (!open) return;
     const { cover, ph, v } = open; open = null;
+    cover.dispatchEvent(new Event('viewer-closing'));   // a live 3D phone holds its frame for the flight (phone-3d.ts)
     if (v) delete v.dataset.held;   // paused by hand in the player: let go of it
     // The video plays on until the cover lands: paused now, Safari would swap it
     // for its still (a different frame) just as the cover starts to fly home.

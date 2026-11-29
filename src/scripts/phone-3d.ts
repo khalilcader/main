@@ -52,7 +52,7 @@ function studio(renderer: THREE.WebGLRenderer) {
   return env;
 }
 
-export interface Phone3D { destroy(): void }
+export interface Phone3D { destroy(): void; freeze(): void }
 // still: draw the rest pose once (once its poster has loaded) and resolve;
 // the caller copies the picture and destroys it. firstFrame: told after the
 // first draw (phones swap their still for the live canvas then).
@@ -155,8 +155,10 @@ export function mountPhone3D(frame: HTMLElement, opts: { still?: boolean; firstF
   // display's own rate and is eased back toward the video's time.
   let clock = video.currentTime;
   const playing = () => !video.paused && !video.ended && showingVideo;
+  let frozen = false;   // holding its last frame (a phone's viewer flying home)
   const step = (now: number) => {
     raf = 0;
+    if (frozen) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now;
     const scrub = video.dataset.scrubbing !== undefined;
     const vt = video.currentTime;
@@ -216,7 +218,7 @@ export function mountPhone3D(frame: HTMLElement, opts: { still?: boolean; firstF
   return (opts.still ? Promise.all([ready, posterLoaded]) : ready).then(() => {
     if (gone) return null;
     visible = true; resizeNow();
-    return { destroy };
+    return { destroy, freeze() { frozen = true; cancelAnimationFrame(raf); raf = 0; } };
   });
 }
 
@@ -309,9 +311,16 @@ function liveWhenOpen(frame: HTMLElement) {
     const c = freshCanvas(frame); c.style.visibility = 'hidden';
     const img = frame.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img) img.style.visibility = '';
   };
+  const cover = frame.closest<HTMLElement>('.cover');
+  // Closing (work-strip.ts): hold the last frame for the flight home.
+  cover?.addEventListener('viewer-closing', () => live?.freeze());
   video.addEventListener('play', async () => {
     if (live || starting) return;
     starting = true;
+    // Started once the cover has finished opening, not during it: building a
+    // live phone is the heaviest thing here, and the picture is the same until then.
+    await Promise.all((cover?.getAnimations() ?? []).map((a) => a.finished.catch(() => {})));
+    if (video.paused) { starting = false; return; }   // closed before it finished opening
     const c = freshCanvas(frame); c.style.visibility = 'hidden';
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); });   // taken back by iOS: the picture again
     const h = await mountPhone3D(frame, { firstFrame: () => {
