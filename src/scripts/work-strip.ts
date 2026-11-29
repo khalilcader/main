@@ -183,7 +183,7 @@ function initMobile(stage: HTMLElement) {
     Object.assign(cover.style, px(to));
     cover.style.transformOrigin = '0 0';
     const inv = `translate(${(from.left - to.left).toFixed(2)}px, ${(from.top - to.top).toFixed(2)}px) scale(${(from.width / to.width).toFixed(5)})`;
-    const an = cover.animate([{ transform: inv }, { transform: 'none' }], { duration: reduce ? 0 : 340, easing: EASE });
+    const an = cover.animate([{ transform: inv }, { transform: 'none' }], { duration: reduce ? 0 : 300, easing: EASE });
     an.finished.then(() => { if (open?.cover === cover && !cover.style.transform) cover.style.transformOrigin = ''; });
     const v = cover.querySelector('video');
     open = { cover, ph, v, busy: true };
@@ -220,7 +220,7 @@ function initMobile(stage: HTMLElement) {
     st.transformOrigin = '0 0';
     st.transform = map(to);
     // The same smooth ease as opening (no overshoot), so it closes as it opened.
-    cover.animate([{ transform: map(now) }, { transform: map(to) }], { duration: reduce ? 0 : 360, easing: EASE })
+    cover.animate([{ transform: map(now) }, { transform: map(to) }], { duration: reduce ? 0 : 300, easing: EASE })
       .finished.then(() => {
         cover.classList.remove('viewing');
         st.left = st.top = st.width = st.height = st.transform = st.transformOrigin = '';
