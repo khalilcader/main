@@ -1,0 +1,46 @@
+---
+// Temporary: the Tool Use thumbnail with one thing changed in each, to find
+// what draws its screen ~2% high on iOS (status bar above the island). Not
+// linked; delete when done.
+import Base from '../layouts/Base.astro';
+import Cover from '../components/Cover.astro';
+import { getEntry } from 'astro:content';
+const entry = await getEntry('work', 'research');
+const cover = entry!.data.cover;
+const whole = { ...cover, video: { ...cover.video, rest: [0.5, 0.5, 1] } };
+const variants: [string, string, typeof cover][] = [
+  ['1', 'as it is now', cover],
+  ['2', 'no video on the page, only the still', cover],
+  ['3', 'video shown even at rest', cover],
+  ['4', 'still drawn cropped, not stretched', cover],
+  ['5', 'no shadow on the phone', cover],
+  ['6', 'not zoomed in: the whole phone', whole],
+];
+---
+<Base title="Status bar test">
+  <main class="status-test">
+    {variants.map(([v, what, c]) => (
+      <section class={`v-${v}`}>
+        <p><b>{v}</b> {what}</p>
+        <div class="box" style={`--aspect: ${c.aspect}`}><Cover cover={c} /></div>
+      </section>
+    ))}
+  </main>
+  <script is:inline>
+    // 2: no video element at all, only the still under it.
+    document.querySelectorAll('.v-2 video').forEach((v) => v.remove());
+  </script>
+</Base>
+
+<style is:global>
+  .status-test { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 12px; padding: 24px 12px; font: 15px/1.3 system-ui, sans-serif; }
+  .status-test p { margin: 0 0 6px; min-height: 2.6em; }
+  .status-test b { font-size: 22px; margin-right: 4px; }
+  .status-test .box {
+    position: relative; width: 100%; aspect-ratio: var(--aspect); container-type: inline-size;
+    border-radius: calc(0.11 * 100cqw); overflow: hidden;
+  }
+  html.safari .v-3 .glass-frame video { visibility: visible !important; }
+  .v-4 .glass-frame .screen { background-size: cover !important; background-position: center !important; }
+  .v-5 .glass-frame { filter: none !important; }
+</style>
