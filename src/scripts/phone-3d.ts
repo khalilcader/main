@@ -290,7 +290,9 @@ async function still(frame: HTMLElement) {
     const img = pictureOf(frame);
     const old = img.src; img.src = URL.createObjectURL(blob);
     if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    await img.decode().catch(() => {});
   }
+  frame.dispatchEvent(new Event('phone-still'));   // the page's entrance waits for the ones on screen (WorkStrip.astro)
   // The picture shows; the canvas waits, empty (unless the cover opened while
   // this was drawing: then a live phone has its own canvas already).
   if (canvas.isConnected) freshCanvas(frame).style.visibility = 'hidden';
