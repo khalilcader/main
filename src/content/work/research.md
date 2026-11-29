@@ -15,22 +15,25 @@ cover:
     mp4: images/work/research-15.mp4
     poster: images/work/research-15.jpg
     start: 29
-    rest: [0.31, 0.3, 1.6]   # thumbnail: at 0:29, the phone's top-left corner with teal around it and the Slack tool call; its right side (curve too) runs off the cover
-    # [seconds, x, y, zoom]: held shots on each step (typing the request, the
-    # reply, each tool call, the summary), with the whole phone at the start
-    # and end so the loop is seamless.
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.5, 1, -7, 3]   # thumbnail: at 0:29, the whole phone, centred, on the Slack tool call, turned a little
+    # [seconds, x, y, zoom, yaw, pitch]: held shots on each step (typing the
+    # request, the reply, each tool call, the summary), the whole phone at the
+    # start and end so the loop is seamless. A gentle lean (at most 7 degrees)
+    # while typing and on the summary; straight on wherever there's reading.
     camera:
-      - [0, 0.5, 0.5, 1]
-      - [1.5, 0.5, 0.5, 1]
-      - [3.0, 0.5, 0.62, 1.3]      # typing the request
-      - [15.0, 0.5, 0.62, 1.3]
-      - [17.0, 0.5, 0.3, 1.3]      # sent, and the reply
-      - [23.0, 0.5, 0.3, 1.3]
-      - [25.0, 0.5, 0.42, 1.25]    # Slack, Calendar, Gmail, Drive
-      - [51.5, 0.5, 0.42, 1.25]
-      - [53.5, 0.5, 0.6, 1.25]     # the summary
-      - [55.5, 0.5, 0.6, 1.25]
-      - [57.0, 0.5, 0.5, 1]
+      - [0, 0.5, 0.5, 1, -7, 3]
+      - [1.5, 0.5, 0.5, 1, -7, 3]
+      - [3.0, 0.5, 0.62, 1.25, 5, -3]     # typing the request, leaning toward the keyboard
+      - [15.0, 0.5, 0.62, 1.25, 5, -3]
+      - [17.0, 0.5, 0.3, 1.25, 0, 0]      # sent, and the reply: straight on
+      - [23.0, 0.5, 0.3, 1.25, 0, 0]
+      - [25.0, 0.5, 0.42, 1.25, 0, 0]     # Slack, Calendar, Gmail, Drive
+      - [51.5, 0.5, 0.42, 1.25, 0, 0]
+      - [53.5, 0.5, 0.6, 1.25, -5, -2]    # the summary
+      - [55.5, 0.5, 0.6, 1.25, -5, -2]
+      - [57.0, 0.5, 0.5, 1, -7, 3]
 ---
 
 Placeholder case study.
