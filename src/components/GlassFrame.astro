@@ -161,17 +161,6 @@ const restStyle = rest && !three ? (() => {
   /* (The stills come in as --*-full / --*-light / --*-dark, never as the
      variable used, so the rules below, the phones' small copies included,
      can choose between them: an inline --poster would beat any of them.) */
-  /* The film fades into its extended background at its edges, so the two
-     meet without a seam: iOS shows a playing video a touch lighter than the
-     still backdrop around it, which drew the film's edge as a line. 4% at
-     the sides (only background ever passes there, measured over every film);
-     a thin 1.2% top and bottom, where the phone sometimes runs through. */
-  .glass-frame:has(.extend) .screen {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 1.2%, #000 98.8%, transparent);
-    -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 1.2%, #000 98.8%, transparent);
-    mask-composite: intersect;
-  }
   .extend { --extend-img: var(--extend-light, var(--extend-full)); }
   .screen { --poster: var(--poster-full); }
   @media (prefers-color-scheme: dark) { :global(:root:not([data-scheme="light"])) .extend { --extend-img: var(--extend-dark, var(--extend-full)); } }
