@@ -117,6 +117,20 @@ function initMobile(stage: HTMLElement) {
   // (frame, gradient, camera); swipe it down (or tap the X, or press Esc) and
   // it shrinks back into its place.
   const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  // A gentle spring for letting go (closing, or settling back): damping 0.78,
+  // ~2% overshoot, settled in ~0.45s; sampled into CSS linear(). Where
+  // linear() isn't supported, the plain ease.
+  const SPRING_MS = 620;
+  const SPRING = (() => {
+    const z = 0.78, w = 13, wd = w * Math.sqrt(1 - z * z), n = 48, pts: string[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * SPRING_MS / 1000;
+      const x = i === n ? 1 : 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+      pts.push(x.toFixed(4));
+    }
+    const lin = `linear(${pts.join(', ')})`;
+    return CSS.supports('animation-timing-function', lin) ? lin : EASE;
+  })();
   const scrim = document.createElement('div'); scrim.className = 'viewer-scrim'; scrim.hidden = true;
   const closeBtn = document.createElement('button');
   closeBtn.className = 'viewer-close'; closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', 'Close');
@@ -175,26 +189,30 @@ function initMobile(stage: HTMLElement) {
     const { cover, ph, v } = open; open = null;
     if (v) delete v.dataset.held;   // paused by hand in the player: let go of it
     v?.pause();
-    // From where it sits in layout (its own box), carrying the drag's offset
-    // and shrink, so a swipe hands straight over to the flight home.
+    // One movement from exactly where it is (mid-drag: moved and shrunk) into
+    // its slot in the list. The box keeps its full viewer size the whole way
+    // and is only scaled, so nothing re-lays out (that made it wobble) and it
+    // stays sharp; it swaps back into the list once it lands.
     const st = cover.style;
-    const from = { left: parseFloat(st.left) || 0, top: parseFloat(st.top) || 0, width: parseFloat(st.width) || 0, height: parseFloat(st.height) || 0 };
-    const to = rectOf(ph);
-    const posed = drag.x || drag.y || drag.s !== 1 ? `translate(${drag.x}px, ${drag.y}px) scale(${drag.s})` : 'none';
+    const box = { left: parseFloat(st.left) || 0, top: parseFloat(st.top) || 0, width: parseFloat(st.width) || 1, height: parseFloat(st.height) || 1 };
+    const now = cover.getBoundingClientRect(), to = rectOf(ph);
+    const map = (r: { left: number; top: number; width: number }) =>
+      `translate(${(r.left - box.left).toFixed(2)}px, ${(r.top - box.top).toFixed(2)}px) scale(${(r.width / box.width).toFixed(5)})`;
     bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).finished.then(() => { if (!open) bar.hidden = true; });
     scrim.getAnimations().forEach((x) => x.cancel());
-    scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'both' })
+    scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
-    cover.style.transform = '';
-    cover.animate([{ ...px(from), transform: posed }, { ...px(to), transform: 'none' }], { duration: reduce ? 0 : 400, easing: EASE })
+    cover.getAnimations().forEach((x) => x.cancel());
+    st.transformOrigin = '0 0';
+    st.transform = map(to);
+    cover.animate([{ transform: map(now) }, { transform: map(to) }], { duration: reduce ? 0 : SPRING_MS, easing: SPRING })
       .finished.then(() => {
         cover.classList.remove('viewing');
-        cover.style.left = cover.style.top = cover.style.width = cover.style.height = '';
+        st.left = st.top = st.width = st.height = st.transform = st.transformOrigin = '';
         ph.remove();
         if (v) v.load();   // back to the poster (the thumbnail)
         shapeGlassFrames(stage);
       });
-    Object.assign(cover.style, px(to));
     drag = { x: 0, y: 0, s: 1 };
     document.documentElement.toggleAttribute('data-viewing', false);
   }
@@ -212,16 +230,21 @@ function initMobile(stage: HTMLElement) {
   };
   scrim.addEventListener('pointerdown', (e) => {
     if (!open || open.busy || (e.target as Element).closest('button')) return;
-    dragging = true; x0 = e.clientX; y0 = e.clientY; drag = { x: 0, y: 0, s: 1 };
-    hist = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+    // Caught while still settling back: carry on from where it is now.
+    const st = open.cover.style, r = open.cover.getBoundingClientRect();
+    const cx = (parseFloat(st.left) || 0) + (parseFloat(st.width) || 0) / 2, cy = (parseFloat(st.top) || 0) + (parseFloat(st.height) || 0) / 2;
+    const ox = r.left + r.width / 2 - cx, oy = r.top + r.height / 2 - cy;
     open.cover.getAnimations().forEach((x) => x.cancel());
+    dragging = true; x0 = e.clientX - ox; y0 = e.clientY - oy;
+    hist = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
     scrim.setPointerCapture(e.pointerId);
   });
   scrim.addEventListener('pointermove', (e) => {
     if (!dragging || !open) return;
     const dx = e.clientX - x0, dy = e.clientY - y0, d = Math.hypot(dx, dy);
-    const k = Math.min(1, d / (Math.min(innerWidth, innerHeight) * 1.2));
-    drag = { x: dx, y: dy, s: 1 - 0.28 * k };
+    // Shrinks as it goes, easing off toward ~60% (fast at first, like iOS).
+    const k = 1 - Math.exp(-d / (Math.min(innerWidth, innerHeight) * 0.45));
+    drag = { x: dx, y: dy, s: 1 - 0.4 * k };
     pose();
     const now = performance.now();
     hist.push({ x: e.clientX, y: e.clientY, t: now });
@@ -249,8 +272,8 @@ function initMobile(stage: HTMLElement) {
     }
     const was = open.cover.style.transform;
     drag = { x: 0, y: 0, s: 1 }; pose();
-    open.cover.animate([{ transform: was }, { transform: 'none' }], { duration: 380, easing: EASE });
-    scrim.animate([{ opacity: scrim.style.opacity || '1' }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    open.cover.animate([{ transform: was }, { transform: 'none' }], { duration: reduce ? 0 : SPRING_MS, easing: SPRING });
+    scrim.animate([{ opacity: scrim.style.opacity || '1' }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
     scrim.style.opacity = '';
   };
   scrim.addEventListener('pointerup', release);
