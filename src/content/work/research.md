@@ -11,13 +11,13 @@ cover:
   palette: teal
   alt: Claude on iPhone searching Slack, Calendar, Gmail and Google Drive, then summarising the week's most important items
   video:
-    webm: images/work/research-15.webm
-    mp4: images/work/research-15.mp4
-    poster: images/work/research-15.jpg
+    webm: images/work/research-16.webm
+    mp4: images/work/research-16.mp4
+    poster: images/work/research-16.jpg
     start: 29
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
-    rest: [0.5, 0.5, 1, -7, 3]   # thumbnail: at 0:29, the whole phone, centred, on the Slack tool call, turned a little
+    rest: [0.31, 0.3, 1.6, -6, 3]   # thumbnail: at 0:29, as in 2D: in close on the phone's top-left corner with teal around it and the Slack tool call, its right side running off the cover; turned a little
     # [seconds, x, y, zoom, yaw, pitch]: held shots on each step (typing the
     # request, the reply, each tool call, the summary), the whole phone at the
     # start and end so the loop is seamless. A gentle lean (at most 7 degrees)
