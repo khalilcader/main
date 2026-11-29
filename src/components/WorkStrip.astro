@@ -225,10 +225,17 @@ const base = import.meta.env.BASE_URL;
      flickered the page under a backdrop blur whose fade animates with the
      cover opening and closing, and redrew the blur every frame. A stronger
      tint keeps the list as faint behind the cover as the blur did. */
-  :global(html.ios .viewer-scrim) {
+  /* Phones: no live blur. The covers behind fade to blurred stills of
+     themselves (work-strip.ts), under the usual tint and the site's grain. */
+  :global(html.mobile .viewer-scrim) {
     -webkit-backdrop-filter: none; backdrop-filter: none;
-    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
   }
+  :global(html.mobile .viewer-scrim)::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: var(--grain); background-size: var(--grain-size) var(--grain-size);
+    filter: var(--scrim-grain-filter); opacity: var(--top-scrim-grain);
+  }
+  :global(html.mobile) .card :global(.m-still) { position: absolute; z-index: 1; max-width: none; pointer-events: none; }
   :global(.viewer-bar) {
     position: fixed; left: 0; top: 0; z-index: 72; transform-origin: 0 0;
     display: flex; align-items: center; gap: var(--focus-title-gap);
@@ -287,6 +294,10 @@ const base = import.meta.env.BASE_URL;
     position: static !important; transform: none !important; opacity: 1 !important; visibility: visible !important;
     color: var(--color-fg) !important; isolation: auto !important; filter: none !important;
   }
+  /* A cover open: the other titles fade with their covers (the forced
+     opacity above needs !important to fade them). */
+  :global(html.mobile) .label { transition: opacity 0.3s ease-out; }
+  :global(html.mobile[data-viewing]) .label { opacity: 0 !important; }
   :global(html.mobile) .label-text { display: block; opacity: 1 !important; }
   :global(html.mobile) .label-year { display: block !important; margin-top: var(--label-year-gap); opacity: 1 !important; color: var(--color-label-year) !important; font-weight: 400; letter-spacing: 0; }
   /* Phones: the covers rise and fade in as the page appears, the first few in

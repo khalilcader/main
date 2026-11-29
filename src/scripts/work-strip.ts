@@ -165,6 +165,47 @@ function initMobile(stage: HTMLElement) {
   };
   const px = (r: { left: number; top: number; width: number; height: number }) =>
     ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  // Behind an open cover, the others cross-fade to blurred stills of
+  // themselves (made by the project-video skill, as for the desktop grid's
+  // lightbox), under a grained tint: the look of a frosted blur with none of
+  // its cost (a live backdrop blur, fading with the cover, flickered on iOS
+  // and was redrawn every frame). Only covers near the screen get one.
+  const stillBase = `${import.meta.env.BASE_URL}images/work/blur/`;
+  const dark = () => { const sc = document.documentElement.dataset.scheme; return sc ? sc === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+  let stillImgs: HTMLImageElement[] = [], faded: { el: HTMLElement; an: Animation }[] = [];
+  function blurOthers(except: HTMLElement) {
+    const fade = { duration: 320, easing: 'ease-out', fill: 'both' } as const;
+    for (const card of stage.querySelectorAll<HTMLElement>('.card')) {
+      if (card === except) continue;
+      const cover = card.querySelector<HTMLElement>('.cover')!;
+      const r = cover.getBoundingClientRect();
+      if (r.bottom < -innerHeight * 0.25 || r.top > innerHeight * 1.25) continue;
+      const box = card.dataset.still?.split(',').map(Number);
+      if (box) {
+        const [l, t, w, h] = box, cw = cover.offsetWidth, ch = cover.offsetHeight;
+        const img = new Image();
+        img.className = 'm-still'; img.alt = ''; img.decoding = 'async';
+        img.src = `${stillBase}${card.dataset.slug}-${dark() ? 'dark' : 'light'}.webp`;
+        Object.assign(img.style, { left: `${cover.offsetLeft + l / 100 * cw}px`, top: `${cover.offsetTop + t / 100 * ch}px`, width: `${w / 100 * cw}px`, height: `${h / 100 * ch}px` });
+        card.appendChild(img);
+        img.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+        stillImgs.push(img);
+      }
+      // The sharp cover and its title fade under it.
+      faded.push({ el: cover, an: cover.animate([{ opacity: 1 }, { opacity: 0 }], fade) });   // (titles: WorkStrip.astro, data-viewing)
+    }
+  }
+  function unblurOthers() {
+    const fade = { duration: 300, easing: 'ease-out' } as const;
+    for (const img of stillImgs) img.animate([{ opacity: getComputedStyle(img).opacity }, { opacity: 0 }], { ...fade, fill: 'both' }).finished.then(() => img.remove());
+    stillImgs = [];
+    for (const { el, an } of faded) {
+      const from = getComputedStyle(el).opacity;
+      an.cancel();
+      el.animate([{ opacity: from }, { opacity: 1 }], fade);
+    }
+    faded = [];
+  }
   function show(card: HTMLElement) {
     if (open) return;
     const cover = card.querySelector<HTMLElement>('.cover')!;
@@ -192,6 +233,7 @@ function initMobile(stage: HTMLElement) {
     open = { cover, ph, v, busy: true };
     an.finished.then(() => { if (open) open.busy = false; shapeGlassFrames(stage); });
     if (v) { v.currentTime = 0; v.play().catch(() => {}); }
+    blurOthers(card);
     document.documentElement.toggleAttribute('data-viewing', true);
   }
   // The name in the header: back to the top of the list.
@@ -236,6 +278,7 @@ function initMobile(stage: HTMLElement) {
         if ('requestIdleCallback' in window) requestIdleCallback(tidy, { timeout: 300 }); else setTimeout(tidy, 120);
       });
     drag = { x: 0, y: 0, s: 1 };
+    unblurOthers();
     document.documentElement.toggleAttribute('data-viewing', false);
   }
   // Swipe away to close, in any direction, as a photo closes on iOS: the cover
