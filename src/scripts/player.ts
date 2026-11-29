@@ -4,8 +4,7 @@
 //
 // Shows when a cover opens, and while the pointer moves over it; hides 2s after the
 // last movement while the video plays. Stays while paused, while the pointer
-// is on it and while scrubbing. On phones a tap on the cover shows or hides
-// it (hidden by a tap, it stays hidden, paused or not, until the next).
+// is on it and while scrubbing. Not on phones: there the cover just plays.
 //
 // Paused by hand, a video is marked data-held, so the camera (camera.ts)
 // holds its shot instead of easing back to the thumbnail; the work strip
@@ -32,6 +31,8 @@ if (player && toggle && track && fill) {
   // The open cover: on phones the one in the viewer; on desktop the one the
   // work strip marks open (the focus strip's centre, or the grid lightbox).
   function openCover(): HTMLElement | null {
+    // Phones: no controls in the viewer; the cover just plays.
+    if (root.classList.contains('mobile')) return null;
     if (root.hasAttribute('data-viewing')) return document.querySelector<HTMLElement>('.cover.viewing');
     if (!root.hasAttribute('data-focus')) return null;
     return document.querySelector<HTMLElement>('.stage .card[data-open] .cover');
