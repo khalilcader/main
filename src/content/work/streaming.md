@@ -11,9 +11,9 @@ cover:
   palette: lemon
   alt: An iPhone app streaming formatted text in word by word, with sliders that tune how the text reveals itself
   video:
-    webm: images/work/streaming-5.webm
-    mp4: images/work/streaming-5.mp4
-    poster: images/work/streaming-5.jpg
+    webm: images/work/streaming-6.webm
+    mp4: images/work/streaming-6.mp4
+    poster: images/work/streaming-6.jpg
     start: 7.4
     device: iphone
     rest: [0.5, 0.5, 1]   # thumbnail: the whole phone, the text fully streamed in
