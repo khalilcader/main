@@ -11,9 +11,9 @@ cover:
   palette: fuchsia
   alt: The Figma app on an iPhone home screen, long-pressing its icon, choosing Change Icon, and picking a new app icon from a sheet
   video:
-    webm: images/work/change-icon-5.webm
-    mp4: images/work/change-icon-5.mp4
-    poster: images/work/change-icon-5.jpg
+    webm: images/work/change-icon-6.webm
+    mp4: images/work/change-icon-6.mp4
+    poster: images/work/change-icon-6.jpg
     start: 9
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black

@@ -11,9 +11,9 @@ cover:
   palette: teal
   alt: Claude on iPhone searching Slack, Calendar, Gmail and Google Drive, then summarising the week's most important items
   video:
-    webm: images/work/research-16.webm
-    mp4: images/work/research-16.mp4
-    poster: images/work/research-16.jpg
+    webm: images/work/research-17.webm
+    mp4: images/work/research-17.mp4
+    poster: images/work/research-17.jpg
     start: 29
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
