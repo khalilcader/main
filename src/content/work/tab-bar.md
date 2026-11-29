@@ -16,7 +16,7 @@ cover:
       mp4: images/work/tab-bar-dark.mp4
       poster: images/work/tab-bar-dark.jpg
     start: 22.5
-    rest: [0.5, 0.5, 1.05]   # thumbnail: centred, the Projects tab's menu over the tab bar (within the film: no extended background, its edge showed as a seam)
+    rest: [0.5, 0.5, 1]   # thumbnail: centred, the whole film: the Projects tab's menu over the tab bar (within the film: no extended background, its edge showed as a seam)
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
