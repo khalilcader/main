@@ -15,7 +15,9 @@ cover:
     mp4: images/work/dictation-8.mp4
     poster: images/work/dictation-8.jpg
     start: 9
-    rest: [0.5, 0.635, 1.2]   # thumbnail: the lower half of the phone with the dictation bar, its waveform live
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.635, 1.2, -6, 3]   # thumbnail: the lower half of the phone with the dictation bar, its waveform live; turned a little
     # [seconds, x, y, zoom]: stays on the lower half of the phone (nothing
     # happens up top): in on the mic, the recording bar and transcribing, back
     # out for the text and keyboard, and back to the resting framing for a

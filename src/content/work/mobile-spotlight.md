@@ -11,6 +11,9 @@ cover:
     mp4: images/work/mobile-spotlight.mp4
     poster: images/work/mobile-spotlight.jpg
     start: 15
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.5, 1, -6, 3]   # thumbnail: the whole phone, turned a little
     # [seconds, x, y, zoom]: follows the touch indicator in the recording
     # (tracked frame by frame, smoothed, kept near the middle), at a steady
     # 1.25x, with the full view at the start and end so the loop is seamless.
