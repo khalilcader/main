@@ -120,7 +120,7 @@ function initMobile(stage: HTMLElement) {
   const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
   // Opening and closing the viewer: a gentle ease in and out, the motion spread
   // evenly (EASE shot most of the way at the start, which read as too fast).
-  const VIEW_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)', VIEW_MS = 450;
+  const VIEW_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)', VIEW_MS = 500;
   // A brisk spring for letting go (closing, or settling back), like iOS's:
   // damping 0.8, ~1.5% overshoot, settled in ~0.25s; sampled into CSS
   // linear(). Where linear() isn't supported, the plain ease.
@@ -176,7 +176,7 @@ function initMobile(stage: HTMLElement) {
     Object.assign(cover.style, px(from));
     const to = target(a);
     scrim.hidden = false;
-    scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out', fill: 'both' });
+    scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out', fill: 'both' });
     title.replaceChildren(...Array.from(card.querySelector('.label-text')?.childNodes ?? []).map((n) => n.cloneNode(true)));
     bar.hidden = false; pin();
     bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
@@ -217,7 +217,7 @@ function initMobile(stage: HTMLElement) {
     const fromOpacity = getComputedStyle(scrim).opacity;
     scrim.getAnimations().forEach((x) => x.cancel());
     scrim.style.opacity = '';
-    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 340, easing: 'ease-out', fill: 'both' })
+    scrim.animate([{ opacity: fromOpacity }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'both' })
       .finished.then((x) => { scrim.hidden = true; x.cancel(); });
     cover.getAnimations().forEach((x) => x.cancel());
     st.transformOrigin = '0 0';
