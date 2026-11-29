@@ -219,13 +219,18 @@ function initMobile(stage: HTMLElement) {
     cover.getAnimations().forEach((x) => x.cancel());
     st.transformOrigin = '0 0';
     st.transform = map(to);
-    cover.animate([{ transform: map(now) }, { transform: map(to) }], { duration: reduce ? 0 : SPRING_MS, easing: SPRING })
+    // The same smooth ease as opening (no overshoot), so it closes as it opened.
+    cover.animate([{ transform: map(now) }, { transform: map(to) }], { duration: reduce ? 0 : 360, easing: EASE })
       .finished.then(() => {
         cover.classList.remove('viewing');
         st.left = st.top = st.width = st.height = st.transform = st.transformOrigin = '';
         ph.remove();
-        if (v) { v.pause(); v.load(); }   // back to the poster (the thumbnail), now it has landed
-        shapeGlassFrames(stage);
+        if (v) v.pause();
+        // The heavier tidying (the video unloaded back to its thumbnail, a 3D
+        // phone's live view released, the frame re-measured) a moment after it
+        // has landed, not in its last frame, where it showed as a hitch.
+        const tidy = () => { if (v && open?.cover !== cover) v.load(); shapeGlassFrames(stage); };
+        if ('requestIdleCallback' in window) requestIdleCallback(tidy, { timeout: 300 }); else setTimeout(tidy, 120);
       });
     drag = { x: 0, y: 0, s: 1 };
     document.documentElement.toggleAttribute('data-viewing', false);
