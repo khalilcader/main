@@ -96,10 +96,14 @@ function setup(el: HTMLElement) {
   // a fixed radius came out smaller than a recording's own corners when the
   // cover was laid out bigger, and those peeked inside it.
   const share = parseFloat(cs.getPropertyValue('--smooth-radius-share')) || 0;
+  // --smooth-flat-bottom: 1 rounds the top corners only (a sheet against the
+  // screen's bottom edge): the shape runs on past the bottom, its lower corners
+  // out of the box.
+  const flatBottom = cs.getPropertyValue('--smooth-flat-bottom').trim() === '1';
   const update = () => {
     if (!w || !h) return;
     const r = Math.min(share ? share * w : radius, Math.min(w, h) / 2);
-    const d = squirclePath(w, h, r, smoothing());
+    const d = squirclePath(w, flatBottom ? h + 3 * r : h, r, smoothing());
     target.style.clipPath = `path("${d}")`;
     path.setAttribute('d', d);
     maskShape.setAttribute('d', d);
