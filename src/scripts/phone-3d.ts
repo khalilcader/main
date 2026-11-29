@@ -19,10 +19,10 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Keys may carry a turn: [seconds, x, y, zoom, yaw, pitch] (degrees; yaw turns
 // the phone's right edge away, pitch tips its top away). Missing ones are 0.
-type Pose = { y: number; z: number; yaw: number; pitch: number };
-const poseOf = (k: number[]): Pose => ({ y: k[2], z: k[3], yaw: k[4] ?? 0, pitch: k[5] ?? 0 });
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
+const poseOf = (k: number[]): Pose => ({ x: k[1], y: k[2], z: k[3], yaw: k[4] ?? 0, pitch: k[5] ?? 0 });
 function sample(keys: Key[], t: number): Pose {
-  if (!keys.length) return { y: 0.5, z: 1, yaw: 0, pitch: 0 };
+  if (!keys.length) return { x: 0.5, y: 0.5, z: 1, yaw: 0, pitch: 0 };
   if (t <= keys[0][0]) return poseOf(keys[0]);
   for (let i = 1; i < keys.length; i++) {
     const a = keys[i - 1], b = keys[i];
@@ -30,7 +30,7 @@ function sample(keys: Key[], t: number): Pose {
       const l = Math.min(1, Math.max(0, (t - a[0]) / Math.max(1e-3, b[0] - a[0])));
       const k = l * l * l * (l * (6 * l - 15) + 10);   // smootherstep: glides in and out
       const pa = poseOf(a), pb = poseOf(b);
-      return { y: pa.y + (pb.y - pa.y) * k, z: pa.z + (pb.z - pa.z) * k, yaw: pa.yaw + (pb.yaw - pa.yaw) * k, pitch: pa.pitch + (pb.pitch - pa.pitch) * k };
+      return { x: pa.x + (pb.x - pa.x) * k, y: pa.y + (pb.y - pa.y) * k, z: pa.z + (pb.z - pa.z) * k, yaw: pa.yaw + (pb.yaw - pa.yaw) * k, pitch: pa.pitch + (pb.pitch - pa.pitch) * k };
     }
   }
   return poseOf(keys[keys.length - 1]);
@@ -131,7 +131,7 @@ export function mountPhone3D(frame: HTMLElement) {
   new ResizeObserver(resize).observe(frame);
 
   const base = (L / FILL) / 2 / Math.tan(FOV * Math.PI / 360);   // distance at zoom 1
-  const restPose: Pose = rest ? { y: rest[1], z: rest[2], yaw: rest[3] ?? 0, pitch: rest[4] ?? 0 } : { y: 0.5, z: 1, yaw: 0, pitch: 0 };
+  const restPose: Pose = rest ? { x: rest[0], y: rest[1], z: rest[2], yaw: rest[3] ?? 0, pitch: rest[4] ?? 0 } : { x: 0.5, y: 0.5, z: 1, yaw: 0, pitch: 0 };
   const cur = { ...restPose };
   let raf = 0, last = 0, visible = true, t0 = performance.now();
   // A smooth clock for the shot: video.currentTime only moves when the video
@@ -152,17 +152,17 @@ export function mountPhone3D(frame: HTMLElement) {
     } else clock = vt;
     const tg = playing() || video.dataset.held !== undefined ? sample(keys, clock) : restPose;
     const f = scrub || reduce ? 1 : 1 - Math.exp(-dt * 3);
-    for (const k of ['y', 'z', 'yaw', 'pitch'] as const) cur[k] += (tg[k] - cur[k]) * f;
+    for (const k of ['x', 'y', 'z', 'yaw', 'pitch'] as const) cur[k] += (tg[k] - cur[k]) * f;
     // a slight breath, only while it plays
     const b = playing() && !reduce ? (now - t0) / 1000 : 0;
     const zoom = cur.z * (1 + 0.012 * Math.sin(b * 0.55));
     // The turn is set per shot and held still between moves (a constant drift
     // slid the rim's highlight across pixels, which flickered).
     phone.group.rotation.set(cur.pitch * Math.PI / 180, -cur.yaw * Math.PI / 180, 0, 'YXZ');
-    const fy = (0.5 - cur.y) * L;
-    cam.position.set(0, fy, base / zoom); cam.lookAt(0, fy, 0);
+    const fy = (0.5 - cur.y) * L, fx = (cur.x - 0.5) * 71.85;
+    cam.position.set(fx, fy, base / zoom); cam.lookAt(fx, fy, 0);
     renderer.render(scene, cam);
-    const settled = Math.abs(tg.y - cur.y) < 1e-4 && Math.abs(tg.z - cur.z) < 1e-4 && Math.abs(tg.yaw - cur.yaw) < 1e-3 && Math.abs(tg.pitch - cur.pitch) < 1e-3;
+    const settled = Math.abs(tg.x - cur.x) < 1e-4 && Math.abs(tg.y - cur.y) < 1e-4 && Math.abs(tg.z - cur.z) < 1e-4 && Math.abs(tg.yaw - cur.yaw) < 1e-3 && Math.abs(tg.pitch - cur.pitch) < 1e-3;
     if (visible && (playing() || !settled)) raf = requestAnimationFrame(step);
   };
   function wake() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(step); } }

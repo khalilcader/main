@@ -14,25 +14,30 @@ cover:
     mp4: images/work/voice-settings-3.mp4
     poster: images/work/voice-settings-3.jpg
     start: 8.2
-    # [seconds, x, y, zoom]: held shots on each interaction (the voice
-    # button, the gear, the carousel, speed, closing the sheet), with the full
-    # view at the start and end so the loop is seamless.
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.45, 1.05, -7, 3]   # thumbnail: the voice carousel, the phone turned a little
+    # [seconds, x, y, zoom, yaw, pitch]: each interaction framed as before, the
+    # phone leaning gently toward it (at most 9 degrees: enough to show its
+    # edge and the light moving over the glass, never so much that the screen
+    # stops reading); the voice carousel, where the reading happens, straight
+    # on. Turns change only with a move.
     camera:
-      - [0, 0.5, 0.5, 1]
-      - [0.5, 0.5, 0.5, 1]
-      - [1.3, 0.55, 0.6, 1.2]      # tap the voice button
-      - [2.6, 0.55, 0.6, 1.2]
-      - [3.4, 0.55, 0.4, 1.2]      # tap the gear
-      - [4.4, 0.55, 0.4, 1.2]
-      - [5.2, 0.5, 0.6, 1.2]       # the sheet comes up; first swipe
-      - [7.3, 0.5, 0.6, 1.2]
-      - [8.3, 0.5, 0.4, 1.2]       # drag the sheet up; swipe through the voices
-      - [17.8, 0.5, 0.4, 1.2]
-      - [18.6, 0.53, 0.5, 1.2]     # speed: Fast -> Slow
-      - [22.5, 0.53, 0.5, 1.2]
-      - [23.3, 0.46, 0.45, 1.2]    # drag the sheet down, close it
-      - [24.3, 0.46, 0.45, 1.2]
-      - [25.0, 0.5, 0.5, 1]
+      - [0, 0.5, 0.5, 1, -7, 3]
+      - [0.5, 0.5, 0.5, 1, -7, 3]
+      - [1.4, 0.55, 0.6, 1.2, 6, -3]     # tap the voice button: leaning toward it
+      - [2.6, 0.55, 0.6, 1.2, 6, -3]
+      - [3.5, 0.55, 0.4, 1.2, 5, 4]      # tap the gear
+      - [4.4, 0.55, 0.4, 1.2, 5, 4]
+      - [5.4, 0.5, 0.6, 1.2, -4, -2]     # the sheet comes up; first swipe
+      - [7.3, 0.5, 0.6, 1.2, -4, -2]
+      - [8.4, 0.5, 0.4, 1.2, 0, 0]       # straight on: drag the sheet up; swipe through the voices
+      - [17.8, 0.5, 0.4, 1.2, 0, 0]
+      - [18.8, 0.53, 0.5, 1.2, 8, 0]     # speed: Fast -> Slow
+      - [22.5, 0.53, 0.5, 1.2, 8, 0]
+      - [23.4, 0.46, 0.45, 1.2, -5, 2]   # drag the sheet down, close it
+      - [24.3, 0.46, 0.45, 1.2, -5, 2]
+      - [25.0, 0.5, 0.5, 1, -7, 3]
 ---
 
 Placeholder case study.
