@@ -262,7 +262,9 @@ export function mountPhones3D(root: ParentNode = document) {
 function freshCanvas(frame: HTMLElement) {
   const old = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!;
   const c = document.createElement('canvas');
-  c.className = old.className; c.setAttribute('aria-hidden', 'true');
+  // All its attributes: the class, and Astro's scoping attribute, without
+  // which the component's styles (absolute, filling the cover) don't apply.
+  for (const a of old.attributes) if (a.name !== 'style') c.setAttribute(a.name, a.value);
   old.replaceWith(c);
   return c;
 }
@@ -270,8 +272,10 @@ function pictureOf(frame: HTMLElement) {
   let img = frame.querySelector<HTMLImageElement>('img.phone-3d-still');
   if (!img) {
     img = document.createElement('img');
-    img.className = 'phone-3d phone-3d-still'; img.alt = ''; img.setAttribute('aria-hidden', 'true');
-    frame.querySelector('canvas.phone-3d')!.before(img);
+    const c = frame.querySelector('canvas.phone-3d')!;
+    for (const a of c.attributes) if (a.name !== 'style') img.setAttribute(a.name, a.value);   // (Astro's scoping attribute too)
+    img.className = 'phone-3d phone-3d-still'; img.alt = '';
+    c.before(img);
   }
   return img;
 }
