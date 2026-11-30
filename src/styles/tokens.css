@@ -172,7 +172,7 @@
   --cover-radius: 48px;                     /* at row height */
   --cover-smoothing: 0.8;
   --corner-smoothing: 0.8;                  /* every other smoothed corner (buttons, pills, photo...) */                   /* Figma corner smoothing */
-  --cover-border-width: 1px;
+  --cover-border-width: 0.5px;            /* the covers' hairline (desktop); phones keep 1px, below */
   --cover-shadow-y: 6px;
   --cover-shadow-blur: 24px;
   --cover-shadow-hover-y: 10px;             /* on hover */
@@ -340,6 +340,7 @@
     --page-pad: 12px;                       /* phones: the same as between the columns, so covers stay as big as they can */
     --cover-radius-share: 0.11;             /* phones: a cover's corner, as a share of its width (the same on every cover) */
     --desktop-edge-width: 0.5px;            /* phones: a true hairline on the small covers */
+    --cover-border-width: 1px;              /* phones: the covers' border as it was */
     --header-top: 0px;                      /* phones: the header sits where it stays when scrolled (it doesn't move) */
     --row-gap-below-header: 32px;
     --row-gap: 12px;
