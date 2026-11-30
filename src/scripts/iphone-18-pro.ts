@@ -192,6 +192,14 @@ export function buildIPhone18Pro(finish: keyof typeof FINISHES = 'black'): Phone
 
   // Display: a rounded rectangle just under the glass's surface, the screen texture on it.
   const screenMat = new THREE.MeshBasicMaterial({ color: '#000', toneMapped: false });
+  // The recording is drawn smaller than its pixels, so the GPU reads it from
+  // its half-size mip and small text went soft. A bias toward the full-size
+  // level keeps text crisp; the mips still smooth it when it's drawn tiny.
+  screenMat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>',
+      THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, SCREEN_LOD_BIAS )'));
+    s.fragmentShader = '#define SCREEN_LOD_BIAS -0.8\n' + s.fragmentShader;
+  };
   // Its outline is the body's own corner curve moved in by the border (2.64),
   // so the black border is the same width all the way round; iOS's tighter
   // 62 pt radius (DISPLAY_R) made it ~40% fatter through each corner.
