@@ -260,19 +260,24 @@ const restStyle = rest && !three ? (() => {
       if (video.dataset.scheme === scheme) continue;
       video.dataset.scheme = scheme;
       video.poster = (phone && video.dataset[`${scheme}PosterM`]) || video.dataset[`${scheme}Poster`] || video.poster;
+      // Never played: its file is parked in data-src, as for a stopped cover,
+      // and loaded when it first plays (work-strip.ts). Calling load() here
+      // started a download of every dark-take film on each visit.
+      const idle = video.readyState === 0 && video.paused;
       let live = false;
       for (const s of video.querySelectorAll('source')) {
         const url = s.dataset[`${scheme}Src`];
         if (!url) continue;
         // A stopped cover keeps its file in data-src (work-strip.ts unloads it).
-        if (s.getAttribute('src')) { s.setAttribute('src', url); live = true; } else s.dataset.src = url;
+        if (s.getAttribute('src') && !idle) { s.setAttribute('src', url); live = true; }
+        else { s.dataset.src = url; s.removeAttribute('src'); }
       }
       if (!live) continue;
       if (video.readyState > 0) {
         const t = video.currentTime, playing = !video.paused;
         video.load();
         video.addEventListener('loadedmetadata', () => { video.currentTime = t; if (playing) video.play().catch(() => {}); }, { once: true });
-      } else video.load();   // not loaded yet: just pick the new file (preload none, so nothing downloads)
+      } else video.load();
     }
   };
   applyScheme();
