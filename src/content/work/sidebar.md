@@ -16,7 +16,7 @@ cover:
       mp4: images/work/sidebar-dark.mp4
       poster: images/work/sidebar-dark-4.jpg
     start: 4   # thumbnail: the sidebar open, pinned chats and recents
-    rest: [0.375, 0.371, 1.35]   # in on the sidebar from the top of the phone: background beside it on the left, its right side running off the cover
+    rest: [0.513, 0.3704, 1.35]   # in on the sidebar from the top of the phone, the same thin band of background above and to its left, its right side running off the cover
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
