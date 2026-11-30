@@ -239,7 +239,9 @@ export function mountPhones3D(root: ParentNode = document) {
   const started = new Set<HTMLElement>();
   let busy = false;
   const queue: HTMLElement[] = [...frames];
-  const run = (f: HTMLElement) => (phone ? still(f) : mountPhone3D(f).then(() => {}));
+  const run = (f: HTMLElement) => (phone ? still(f) : mountPhone3D(f, { firstFrame: () => {
+    const img = f.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img) img.style.visibility = 'hidden';
+  } }).then(() => {}));
   const start = (f: HTMLElement) => {
     if (started.has(f)) return Promise.resolve();
     started.add(f); io.unobserve(f);
@@ -296,6 +298,13 @@ function pictureOf(frame: HTMLElement) {
 }
 // The rest pose drawn once, kept as a picture, the context released.
 async function still(frame: HTMLElement) {
+  if (frame.querySelector('img.phone-3d-still[data-baked]')) {   // rendered ahead: nothing to draw here
+    const img = frame.querySelector<HTMLImageElement>('img.phone-3d-still')!;
+    await img.decode().catch(() => {});
+    frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!.style.visibility = 'hidden';
+    frame.dispatchEvent(new Event('phone-still'));
+    return;
+  }
   const h = await mountPhone3D(frame, { still: true });
   if (!h) return;
   const canvas = frame.querySelector<HTMLCanvasElement>('canvas.phone-3d')!;
