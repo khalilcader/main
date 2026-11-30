@@ -10,13 +10,13 @@ cover:
   video:
     webm: images/work/claude-icons.webm
     mp4: images/work/claude-icons.mp4
-    poster: images/work/claude-icons-12.jpg
+    poster: images/work/claude-icons-12b.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/claude-icons-dark.webm
       mp4: images/work/claude-icons-dark.mp4
-      poster: images/work/claude-icons-dark-12.jpg
-    start: 11.75   # thumbnail: the grid as the film pulls back, partial icons running off either side
-    rest: [0.46, 0.5, 1]   # the whole film height, the four middle columns centred, partial icons either side
+      poster: images/work/claude-icons-dark-12b.jpg
+    start: 12.28   # thumbnail: the grid as the film pulls back, partial icons running off either side
+    rest: [0.5, 0.5, 1]   # the whole film
     device: full   # a finished film, edge to edge
 ---
 
