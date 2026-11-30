@@ -56,6 +56,9 @@ const small = (u?: string) => {
   const file = 'public/' + m.slice(import.meta.env.BASE_URL.length);
   return m !== u && fs.existsSync(file) ? m : u;
 };
+// 3D covers: their resting picture, rendered ahead (the -3d.webp beside the
+// poster), shown from the first paint until the live phone takes over.
+const still3d = (() => { if (device !== 'iphone-3d') return undefined; const u = poster.replace(/\.(jpe?g|png|webp)$/, '-3d.webp'); return fs.existsSync('public/' + u.slice(import.meta.env.BASE_URL.length)) ? u : undefined; })();
 const posterM = small(poster), darkPosterM = small(dark?.poster), backdropM = small(backdrop), darkBackdropM = small(dark?.backdrop);
 const frame = `${import.meta.env.BASE_URL}images/${d.src}`;
 const pct = (v: number, of: number) => `${(v / of * 100).toFixed(4)}%`;
@@ -85,6 +88,7 @@ const restStyle = rest && !three ? (() => {
       <source src={mp4} type="video/mp4" data-light-src={dark && mp4} data-dark-src={dark?.mp4} />
     </video>
   </div>
+  {three && still3d && <img class="phone-3d phone-3d-still" data-baked src={still3d} alt="" aria-hidden="true" decoding="async" />}
   {three && <canvas class="phone-3d" aria-hidden="true"></canvas>}
   {d.src && <img class="device" src={frame} alt="" width={d.w} height={d.h} draggable="false" />}
   <!-- Desktop: the window's outer border, the same smoothed outer border as the controls. -->
