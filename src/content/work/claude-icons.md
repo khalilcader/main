@@ -16,7 +16,7 @@ cover:
       mp4: images/work/claude-icons-dark.mp4
       poster: images/work/claude-icons-dark-12b.jpg
     start: 12.28   # thumbnail: the grid as the film pulls back, partial icons running off either side
-    rest: [0.5, 0.5, 1]   # the whole film
+    rest: [0.5, 0.49, 1.06]   # in a touch, the seven whole rows centred: the cropped row at the bottom out of view
     device: full   # a finished film, edge to edge
 ---
 
