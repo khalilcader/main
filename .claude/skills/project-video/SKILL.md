@@ -16,6 +16,9 @@ of them more than once.
   light and dark, at rest and at several points while playing.
 - New video file names on every re-encode (`name-2.mp4`, …) so browsers don't
   serve the cached one.
+- After adding or changing a poster, make its WebP copy (desktop shows it):
+  `python3 .claude/skills/project-video/scripts/webp-stills.py`. Delete the
+  old poster's `.webp` along with the old JPEG.
 
 ## The recording
 - Crop exactly to the screen. Measure it; never trim the edges of the app.
