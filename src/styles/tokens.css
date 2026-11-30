@@ -10,7 +10,7 @@
   --color-fg: #000000;
   --color-focus: #2f5bd8;
   --color-cover-bg: #ffffff;
-  --color-cover-border: rgba(0, 0, 0, 0.1);    /* hairlines, with the soft shadows doing most of the separating */
+  --color-cover-border: rgba(0, 0, 0, 0.13);    /* hairlines, with the soft shadows doing most of the separating */
   --color-cover-shadow: rgba(0, 0, 0, 0.07);
   --color-cover-shadow-hover: rgba(0, 0, 0, 0.08);   /* lifted on hover: subtle, soft */
   --color-photo-border: rgba(0, 0, 0, 0.1);
@@ -355,7 +355,7 @@
     --color-fg: #ecece8;
     --color-focus: #8fa9ff;
     --color-cover-bg: #1c1c1e;
-    --color-cover-border: rgba(255, 255, 255, 0.06);
+    --color-cover-border: rgba(255, 255, 255, 0.09);
     --color-cover-shadow: rgba(0, 0, 0, 0.3);
     --color-cover-shadow-hover: rgba(0, 0, 0, 0.45);
     --color-photo-border: rgba(255, 255, 255, 0.08);
@@ -490,7 +490,7 @@
   --color-fg: #ecece8;
   --color-focus: #8fa9ff;
   --color-cover-bg: #1c1c1e;
-  --color-cover-border: rgba(255, 255, 255, 0.06);
+  --color-cover-border: rgba(255, 255, 255, 0.09);
   --color-cover-shadow: rgba(0, 0, 0, 0.3);
   --color-cover-shadow-hover: rgba(0, 0, 0, 0.45);
   --color-photo-border: rgba(255, 255, 255, 0.08);
