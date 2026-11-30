@@ -244,6 +244,10 @@ function initMobile(stage: HTMLElement) {
       });
       const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
       if (rvfc) rvfc.call(v, reveal); else v.addEventListener('playing', reveal, { once: true });
+      // (A cover never played yet has its file parked in data-src: GlassFrame.astro.)
+      let parked = false;
+      v.querySelectorAll('source').forEach((s) => { if (!s.getAttribute('src') && s.dataset.src) { s.src = s.dataset.src; parked = true; } });
+      if (parked) v.load();
       v.currentTime = 0;
       v.play().catch(() => {});
     }
