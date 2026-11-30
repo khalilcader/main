@@ -11,15 +11,15 @@ cover:
   palette: fog
   alt: Claude Desktop on a Mac, from its icon set to the sidebar, Artifacts and Projects, then asking for a summary of a survey and getting back a one-page document
   video:
-    webm: images/work/claude-desktop-28.webm
-    mp4: images/work/claude-desktop-28.mp4
-    poster: images/work/claude-desktop-28.jpg
+    webm: images/work/claude-desktop-29.webm
+    mp4: images/work/claude-desktop-29.mp4
+    poster: images/work/claude-desktop-29.jpg
     dark:   # the same film in dark mode, shown when the site is dark
-      webm: images/work/claude-desktop-28-dark.webm
-      mp4: images/work/claude-desktop-28-dark.mp4
-      poster: images/work/claude-desktop-28-dark.jpg
+      webm: images/work/claude-desktop-29-dark.webm
+      mp4: images/work/claude-desktop-29-dark.mp4
+      poster: images/work/claude-desktop-29-dark.jpg
     start: 12
-    device: desktop-app   # rebuilt from the full-resolution recording (2560 x 1440; the window 1:1, 1882 x 1212), same framing frame for frame as before; the film cropped to its window (the full frame through the icons and the sidebar close-up, as the original; the film's fast, motion-blurred pull-back (8.4-9.9 s) rebuilt as one eased zoom from its sharp close-up and whole-window frames; then the window, tracked; the ending (74.6 s on) rebuilt as the last sharp frame blurring and fading out, still: the original lurched sideways), room added on its right and below as before, smoothed corners
+    device: desktop-app   # rebuilt from the full-resolution recording (2560 x 1440; the window 1:1, 1882 x 1212), same framing frame for frame as before, and the window's own background filled in past its right and bottom edges as before (not the desktop wallpaper); the film cropped to its window (the full frame through the icons and the sidebar close-up, as the original; the film's fast, motion-blurred pull-back (8.4-9.9 s) rebuilt as one eased zoom from its sharp close-up and whole-window frames; then the window, tracked; the ending (74.6 s on) rebuilt as the last sharp frame blurring and fading out, still: the original lurched sideways), room added on its right and below as before, smoothed corners
     rest: [0.27, 0.31, 1.5]    # thumbnail: the window's top-left corner, the sidebar, an even band of fog above and beside it (1.5x: crisp)
     # [seconds, x, y, zoom]: the icons at 1.5; in on the sidebar at 1.5 whenever the
     # cursor works there, a corner of the window with an even band of fog beside it
