@@ -16,7 +16,12 @@ cover:
       mp4: images/work/model-picker-dark.mp4
       poster: images/work/model-picker-dark.jpg
     start: 25.5   # thumbnail: the picker with Opus 5.5 and Ultracode switched on, lit purple
-    rest: [0.5, 0.5, 1.06]   # held in a touch at rest, so on hover the shot eases out to the whole film as the video fades in, like the other tiles
+    rest: [0.5, 0.5, 1]   # the whole film: as much room either side of the phone as the film has
+    # On hover the shot starts pushed in a touch and eases out as the video
+    # fades in, so the swap from the still happens in motion, like the other tiles.
+    camera:
+      - [0, 0.5, 0.5, 1.05]
+      - [1.2, 0.5, 0.5, 1]
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
