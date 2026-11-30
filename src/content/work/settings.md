@@ -10,12 +10,12 @@ cover:
   video:
     webm: images/work/settings.webm
     mp4: images/work/settings.mp4
-    poster: images/work/settings.jpg
+    poster: images/work/settings-0.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/settings-dark.webm
       mp4: images/work/settings-dark.mp4
-      poster: images/work/settings-dark.jpg
-    start: 4.5   # thumbnail: the theme menu open (Light ticked in the light film, Dark in the dark one)
+      poster: images/work/settings-dark-0.jpg
+    start: 0   # thumbnail: the first frame, the phone zoomed out with even room round it (later the film zooms in to the top edge)
     rest: [0.5, 0.5, 1]   # the whole film
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
