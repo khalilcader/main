@@ -10,13 +10,13 @@ cover:
   video:
     webm: images/work/sidebar.webm
     mp4: images/work/sidebar.mp4
-    poster: images/work/sidebar-1.jpg
+    poster: images/work/sidebar-4.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/sidebar-dark.webm
       mp4: images/work/sidebar-dark.mp4
-      poster: images/work/sidebar-dark-1.jpg
-    start: 1   # thumbnail: an early frame, the film zoomed out with even room round the phone (the sidebar opens later, zoomed in to the edges)
-    rest: [0.5, 0.5, 1]   # the whole film (no extended background: its edge showed as a seam)
+      poster: images/work/sidebar-dark-4.jpg
+    start: 4   # thumbnail: the sidebar open, pinned chats and recents
+    rest: [0.375, 0.47, 1.35]   # in on the sidebar: background beside the phone on the left, its right side running off the cover
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 

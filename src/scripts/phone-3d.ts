@@ -239,9 +239,21 @@ export function mountPhones3D(root: ParentNode = document) {
   const started = new Set<HTMLElement>();
   let busy = false;
   const queue: HTMLElement[] = [...frames];
-  const run = (f: HTMLElement) => (phone ? still(f) : mountPhone3D(f, { firstFrame: () => {
-    const img = f.querySelector<HTMLImageElement>('img.phone-3d-still'); if (img) img.style.visibility = 'hidden';
-  } }).then(() => {}));
+  // Desktop: the live phone fades in over its pre-rendered picture, rather
+  // than swapping in at once (the two differ by a hair, which showed as a jump).
+  const run = (f: HTMLElement) => {
+    if (phone) return still(f);
+    const img = f.querySelector<HTMLImageElement>('img.phone-3d-still');
+    const c = f.querySelector<HTMLCanvasElement>('canvas.phone-3d');
+    if (img && c) c.style.opacity = '0';
+    return mountPhone3D(f, { firstFrame: () => {
+      if (!img || !c) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        c.style.transition = 'opacity 0.5s ease-out'; c.style.opacity = '1';
+        setTimeout(() => { img.style.visibility = 'hidden'; c.style.transition = ''; c.style.opacity = ''; }, 550);
+      }));
+    } }).then(() => {});
+  };
   const start = (f: HTMLElement) => {
     if (started.has(f)) return Promise.resolve();
     started.add(f); io.unobserve(f);
