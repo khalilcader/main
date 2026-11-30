@@ -11,29 +11,24 @@ cover:
   palette: fog
   alt: Claude Desktop on a Mac, from its icon set to the sidebar, Artifacts and Projects, then asking for a summary of a survey and getting back a one-page document
   video:
-    webm: images/work/claude-desktop-26.webm
-    mp4: images/work/claude-desktop-26.mp4
+    webm: images/work/claude-desktop-27.webm
+    mp4: images/work/claude-desktop-27.mp4
     poster: images/work/claude-desktop-26.jpg
     dark:   # the same film in dark mode, shown when the site is dark
-      webm: images/work/claude-desktop-26-dark.webm
-      mp4: images/work/claude-desktop-26-dark.mp4
+      webm: images/work/claude-desktop-27-dark.webm
+      mp4: images/work/claude-desktop-27-dark.mp4
       poster: images/work/claude-desktop-26-dark.jpg
     start: 12
-    device: desktop-app   # the film cropped to its window (the full frame through the icons and the sidebar close-up, as the original; the film's fast, motion-blurred pull-back (8.4-9.9 s) rebuilt as one eased zoom from its sharp close-up and whole-window frames; then the window, tracked), room added on its right and below as before, smoothed corners
+    device: desktop-app   # the film cropped to its window (the full frame through the icons and the sidebar close-up, as the original; the film's fast, motion-blurred pull-back (8.4-9.9 s) rebuilt as one eased zoom from its sharp close-up and whole-window frames; then the window, tracked; the ending (74.6 s on) rebuilt as the last sharp frame blurring and fading out, still: the original lurched sideways), room added on its right and below as before, smoothed corners
     rest: [0.27, 0.31, 1.5]    # thumbnail: the window's top-left corner, the sidebar, an even band of fog above and beside it (1.5x: crisp)
-    # [seconds, x, y, zoom]: the icons at 1.5; in on the sidebar at 1.5 whenever the
+    # [seconds, x, y, zoom]: the icons at 1 (the whole frame); in on the sidebar at 1.5 whenever the
     # cursor works there, a corner of the window with an even band of fog beside it
     # and above (or below) it, never the window cut along a side; elsewhere gentle push-ins to 1.1, centred:
     # the whole window stays inside the cover with fog all round (at 1.2 its sides
     # were cut by the cover's edges), pulling back to the whole window between steps and at the end.
     camera:
-      - [0, 0.5, 0.5, 1.5]         # the icon set fills the cover
-      - [6, 0.5, 0.5, 1.5]
-      - [7, 0.4, 0.5, 1.5]         # eased left as the icons gather into a column at the video's left
-                                   # (9% in), so it slides into the sidebar in view; at 0.4 the frame's
-                                   # own left edge still sits just outside the cover
-      - [9, 0.4, 0.5, 1.5]         # held through the close-up
-      - [9.9, 0.5, 0.5, 1]         # out with the video's pull-back, landing on the whole window together (9.9 s)
+      - [0, 0.5, 0.5, 1]           # the icon set, the whole frame: at 1.5 the icons were blown up past the film's pixels and went soft
+      - [9.9, 0.5, 0.5, 1]         # held through the close-up and the video's pull-back to the whole window
       - [12.4, 0.5, 0.5, 1]
       - [13.4, 0.31, 0.361, 1.5]    # in on the sidebar as the cursor runs down it and clicks Artifacts: the
       - [19.3, 0.31, 0.361, 1.5]   # window's top-left corner with the same band of fog beside and above it

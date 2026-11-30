@@ -11,9 +11,9 @@ cover:
   palette: stone
   alt: Dictating a message in the Claude app, from the mic button to the transcribed text in the composer
   video:
-    webm: images/work/dictation-9.webm
-    mp4: images/work/dictation-9.mp4
-    poster: images/work/dictation-9.jpg
+    webm: images/work/dictation-10.webm
+    mp4: images/work/dictation-10.mp4
+    poster: images/work/dictation-10.jpg
     start: 9
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
