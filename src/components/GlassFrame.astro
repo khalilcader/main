@@ -60,6 +60,14 @@ const small = (u?: string) => {
 // poster), shown from the first paint until the live phone takes over.
 const still3d = (() => { if (device !== 'iphone-3d') return undefined; const u = poster.replace(/\.(jpe?g|png|webp)$/, '-3d.webp'); return fs.existsSync('public/' + u.slice(import.meta.env.BASE_URL.length)) ? u : undefined; })();
 const posterM = small(poster), darkPosterM = small(dark?.poster), backdropM = small(backdrop), darkBackdropM = small(dark?.backdrop);
+// Desktop's full-size stills as WebP where there's a copy (about half the
+// bytes of the JPEG, no visible difference; .claude/skills/project-video/scripts/webp-stills.py).
+const webp = (u?: string) => {
+  if (!u) return u;
+  const w = u.replace(/\.jpe?g$/, '.webp');
+  return w !== u && fs.existsSync('public/' + w.slice(import.meta.env.BASE_URL.length)) ? w : u;
+};
+const posterF = webp(poster)!, darkPosterF = webp(dark?.poster);
 const frame = `${import.meta.env.BASE_URL}images/${d.src}`;
 const pct = (v: number, of: number) => `${(v / of * 100).toFixed(4)}%`;
 const shape = [
@@ -79,11 +87,11 @@ const restStyle = rest && !three ? (() => {
 ---
 <div class="glass-frame" data-device={device} data-dark={dark ? '' : undefined} style={shape + restStyle} data-camera={!three && camera ? JSON.stringify(camera) : undefined} data-rest={!three && rest ? JSON.stringify(rest) : undefined} data-camera3d={three && camera ? JSON.stringify(camera) : undefined} data-rest3d={three && rest ? JSON.stringify(rest) : undefined} data-finish={three ? finish : undefined}>
   {backdrop && <div class="extend" aria-hidden="true" style={dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}"); --extend-light-m: url("${backdropM}"); --extend-dark-m: url("${darkBackdropM}")` : `--extend-full: url("${backdrop}"); --extend-full-m: url("${backdropM}")`}></div>}
-  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${poster}"); --poster-dark: url("${dark.poster}"); --poster-light-m: url("${posterM}"); --poster-dark-m: url("${darkPosterM}")` : `--poster-full: url("${poster}"); --poster-m: url("${posterM}")`}>
+  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${posterF}"); --poster-dark: url("${darkPosterF}"); --poster-light-m: url("${posterM}"); --poster-dark-m: url("${darkPosterM}")` : `--poster-full: url("${posterF}"); --poster-m: url("${posterM}")`}>
     <!-- Shows its poster (the `start` frame) until the cover is hovered or opened
          (work-strip.ts); preload none, so a dozen idle covers don't each hold a
          video decoder and its frames in GPU memory. -->
-    <video poster={posterM} muted loop playsinline preload="none" data-start={start} data-poster-full={poster} data-light-poster={dark && poster} data-dark-poster={dark?.poster} data-light-poster-m={dark && posterM} data-dark-poster-m={dark && darkPosterM}>
+    <video poster={posterM} muted loop playsinline preload="none" data-start={start} data-poster-full={posterF} data-light-poster={dark && posterF} data-dark-poster={darkPosterF} data-light-poster-m={dark && posterM} data-dark-poster-m={dark && darkPosterM}>
       {webm && <source src={webm} type="video/webm" data-light-src={dark && webm} data-dark-src={dark?.webm} />}
       <source src={mp4} type="video/mp4" data-light-src={dark && mp4} data-dark-src={dark?.mp4} />
     </video>
