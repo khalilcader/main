@@ -20,7 +20,7 @@ cover:
       poster: images/work/claude-desktop-26-dark.jpg
     start: 12
     device: desktop-app   # the film cropped to its window (the full frame through the icons and the sidebar close-up, as the original; the film's fast, motion-blurred pull-back (8.4-9.9 s) rebuilt as one eased zoom from its sharp close-up and whole-window frames; then the window, tracked), room added on its right and below as before, smoothed corners
-    rest: [0.18, 0.21, 1.5]    # thumbnail: the window's top-left corner, the sidebar, fog padding above and beside it (1.5x: crisp)
+    rest: [0.27, 0.31, 1.5]    # thumbnail: the window's top-left corner, the sidebar, an even band of fog above and beside it (1.5x: crisp)
     # [seconds, x, y, zoom]: the icons at 1.5; in on the sidebar at 1.5 whenever the
     # cursor works there, a corner of the window with an even band of fog beside it
     # and above (or below) it, never the window cut along a side; elsewhere gentle push-ins to 1.1, centred:
