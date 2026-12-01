@@ -10,6 +10,7 @@
 // smoothed by a follow, with a slight breath while it holds.
 import * as THREE from 'three';
 import { buildIPhone18Pro } from './iphone-18-pro';
+import { whenQuiet } from './motion';
 
 type Key = number[];
 const L = 150.01;                    // the phone's length (mm)
@@ -223,8 +224,8 @@ export function mountPhone3D(frame: HTMLElement, opts: { still?: boolean; firstF
 }
 
 // Each phone (WebGL context, shaders, model) is started one at a time in quiet
-// moments after the page loads, rather than all four at once; one about to
-// scroll into view jumps the queue.
+// moments after the page loads (never while the strip moves), rather than all
+// at once; one about to scroll into view goes first.
 //
 // Phones: iOS gives a page little graphics memory and takes WebGL contexts
 // back without warning (the canvas just goes blank: covers, and the open
@@ -259,21 +260,37 @@ export function mountPhones3D(root: ParentNode = document) {
     started.add(f); io.unobserve(f);
     return run(f);
   };
+  // Each starts only while the strip is still (motion.ts): one started
+  // mid-scroll held the main thread and the strip stuttered. Its picture shows
+  // until then, the same as the live phone at rest.
   const next = () => {
     if (busy) return;
-    const f = queue.find((q) => !started.has(q));
-    if (!f) return;
+    if (!queue.some((q) => !started.has(q))) return;
     busy = true;
-    idle(() => start(f).finally(() => { busy = false; next(); }));
+    idle(() => whenQuiet(() => {
+      const f = queue.find((q) => !started.has(q));
+      if (!f) { busy = false; return; }
+      start(f).finally(() => { busy = false; next(); });
+    }));
+  };
+  // One about to scroll into view, or starting to play (hovered, opened),
+  // goes to the front of the queue.
+  const first = (f: HTMLElement) => {
+    if (started.has(f)) return;
+    queue.splice(queue.indexOf(f), 1); queue.unshift(f);
+    if (begun) next();
   };
   const io = new IntersectionObserver((es) => {
-    for (const e of es) if (e.isIntersecting) start(e.target as HTMLElement);
+    for (const e of es) if (e.isIntersecting) first(e.target as HTMLElement);
   }, { rootMargin: '100% 100%' });
+  if (!phone) for (const f of frames) f.querySelector('video')?.addEventListener('play', () => first(f));
   // Desktop: nothing starts until the covers have slid in (work-strip.ts
   // sends work:entered; at most 4s): building a phone mid-entrance stuttered
   // it. Until then each shows its poster. Phones draw their pictures straight
   // away (the list's entrance waits for those).
+  let begun = false;
   const begin = () => {
+    begun = true;
     frames.forEach((f) => io.observe(f));
     if (document.readyState === 'complete') next(); else addEventListener('load', next, { once: true });
   };
