@@ -11,11 +11,13 @@ cover:
   palette: sand
   alt: Figma on iPhone, swiping a comment thread for quick actions, then paging between threads in a sheet over the canvas
   video:
-    webm: images/work/comment-threads-6.webm
-    mp4: images/work/comment-threads-6.mp4
-    poster: images/work/comment-threads-6.jpg
+    webm: images/work/comment-threads-7.webm
+    mp4: images/work/comment-threads-7.mp4
+    poster: images/work/comment-threads-7.jpg
     start: 9
-    rest: [0.5, 0.6, 1.25]   # thumbnail: thread #16 in its sheet over the canvas, backdrop below the phone
+    device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
+    finish: black
+    rest: [0.5, 0.6, 1.25, -6, 3]   # thumbnail: thread #16 in its sheet over the canvas, backdrop below the phone; turned a little
     # [seconds, x, y, zoom]: the clip starts at 0:19 of the recording. Shots
     # either show backdrop below the phone (lower half) or run the phone off
     # the bottom (the list); never the phone's bottom edge against the cover's.
