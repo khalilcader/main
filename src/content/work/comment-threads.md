@@ -11,9 +11,9 @@ cover:
   palette: sand
   alt: Figma on iPhone, swiping a comment thread for quick actions, then paging between threads in a sheet over the canvas
   video:
-    webm: images/work/comment-threads-6.webm
-    mp4: images/work/comment-threads-6.mp4
-    poster: images/work/comment-threads-6.jpg
+    webm: images/work/comment-threads-7.webm
+    mp4: images/work/comment-threads-7.mp4
+    poster: images/work/comment-threads-7.jpg
     start: 9
     device: iphone-3d   # the iPhone 18 Pro in 3D (phone-3d.ts), Deep Black
     finish: black
