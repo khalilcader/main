@@ -8,6 +8,7 @@ import { squirclePath } from './squircle';
 import { shapeGlassFrames } from './glass-frame';
 import { mountCameras } from './camera';
 import { mountBackdrop } from './backdrop-shader';
+import { markMoving, whenQuiet } from './motion';
 
 const TUNING = {
   k: 240, c: 30,                    // layout spring stiffness / damping
@@ -526,7 +527,7 @@ function init(stage: HTMLElement) {
     const centred = mode === 'row' && p.t >= 0.5 ? nearest(centerBig, S.big.pos) : -1;
     const moving = (s: Scroll) => s.wheel || s.goal != null || Math.abs(s.vel) > 5 || (ptr?.kind === 'scroll' && ptr.s === s);
     const now = performance.now();
-    if (moving(mode === 'grid' ? S.grid : S.row)) lastScrollAt = now;
+    if (moving(mode === 'grid' ? S.grid : S.row)) { lastScrollAt = now; markMoving(); }   // (motion.ts: start-up work waits)
     // Rested: the cursor has been on this cover, with nothing scrolling, a moment.
     const rested = now - Math.max(hoverSince, lastScrollAt) > HOVER_PLAY_DELAY;
     for (const c of cards) {
@@ -1588,7 +1589,8 @@ function init(stage: HTMLElement) {
   };
   const later = cards.filter((c) => c.row.x >= vw * 1.5);
   cards.filter((c) => c.row.x < vw * 1.5).forEach(mountShader);
-  const nextShader = () => { const c = later.shift(); if (!c) return; mountShader(c); idle(nextShader); };
+  // Never mid-scroll (motion.ts).
+  const nextShader = () => whenQuiet(() => { const c = later.shift(); if (!c) return; mountShader(c); idle(nextShader); });
   S.big.pos = S.big.min;
   // Entrance: covers start spread apart and slide together into the row,
   // the nearest ones first. Held (unseen) until the first covers' stills are
