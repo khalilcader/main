@@ -1221,8 +1221,13 @@ function init(stage: HTMLElement) {
     if (mode === 'grid') return [1, 1];
     const s = S.row, ew = edges[0].offsetWidth || 1;
     const l = 1 - clamp((s.pos - s.min) / ew, 0, 1), r = 1 - clamp((s.max - s.pos) / ew, 0, 1);
-    // Focus with neighbours alongside: edges come (back) in. Otherwise they slide away.
-    if (FOCUS_SPACING !== 'offscreen') return [lerp(l, 0, pv), lerp(r, 0, pv)];
+    // Focus with neighbours alongside: edges come (back) in, but only on a side
+    // with a neighbour. With the first (or last) cover open there's only page
+    // background beyond it, and its blur bands striped that flat colour.
+    if (FOCUS_SPACING !== 'offscreen') {
+      const i = nearest(centerBig, S.big.pos);
+      return [lerp(l, i > 0 ? 0 : 1, pv), lerp(r, i < N - 1 ? 0 : 1, pv)];
+    }
     return [Math.max(l, pv), Math.max(r, pv)];
   }
 
