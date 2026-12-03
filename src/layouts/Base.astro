@@ -10,6 +10,8 @@ const base = import.meta.env.BASE_URL;
 // Absolute, for link previews (set SITE to the live domain when deploying).
 const ogImage = new URL(`${base}og.png`, Astro.site).href;
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+declare const __BUILD_ID__: string;
+const build = __BUILD_ID__;
 ---
 <!doctype html>
 <html lang="en">
@@ -59,6 +61,29 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
     <slot />
     <script>
       import '../scripts/smooth-corners';
+    </script>
+    <!-- A page reopened from the browser's own saved copy (iOS Chrome restores
+         tabs that way, and back/forward does too) can be from an older build:
+         its covers then point at video and still files since renamed, and came
+         up blank or broken. Ask for the live build's id, and reload once if
+         it differs. -->
+    <script is:inline define:vars={{ build, url: `${base}version.json` }}>
+      let last = 0;
+      const check = () => {
+        if (document.visibilityState !== 'visible' || Date.now() - last < 30000) return;
+        last = Date.now();
+        fetch(url, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+          if (!d || !d.v || d.v === build) return;
+          try {   // at most once per live build, so a stale cache can never loop
+            if (sessionStorage.getItem('reloaded-for') === d.v) return;
+            sessionStorage.setItem('reloaded-for', d.v);
+          } catch (e) { return; }
+          location.reload();
+        }).catch(() => {});
+      };
+      addEventListener('load', check);
+      addEventListener('pageshow', (e) => { if (e.persisted) { last = 0; check(); } });
+      document.addEventListener('visibilitychange', check);
     </script>
   </body>
 </html>
