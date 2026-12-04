@@ -485,18 +485,21 @@ function ripple(ctx: Ctx, base: HTMLImageElement, [x0, y0, x1, y1]: number[], t:
 function draw(ctx: Ctx, m: Mode, haze: HTMLImageElement, night: boolean, t: number) {
   ctx.drawImage(m.base, 0, 0, S, S);
   if (night) for (const r of data.dark.road) ripple(ctx, m.base, r, t);
-  crossTraffic(ctx, t, night);
-  bridgeCars(ctx, t, night, m.base);
+  // Paced as things move seen from this far off: traffic unhurried across the
+  // end of the block, slower still on the bridge, the mist and clouds barely
+  // drifting, the gulls wheeling slowly.
+  crossTraffic(ctx, t * 0.55, night);
+  bridgeCars(ctx, t * 0.4, night, m.base);
   if (!night) {
-    clouds(ctx, haze, m.sky, t, false);
-    mist(ctx, haze, t);
+    clouds(ctx, haze, m.sky, t * 0.3, false);
+    mist(ctx, haze, t * 0.25);
   } else {
     stars(ctx, t);
-    clouds(ctx, haze, m.sky, t, true);
+    clouds(ctx, haze, m.sky, t * 0.3, true);
     data.dark.city.forEach((b, i) => { if (i % 3 === 0) patch(ctx, m.off, b, offAmount(t, 100 + i, 10 + (i % 7) * 2, 4, 0.3)); });
     data.dark.windows.forEach((b, i) => { if (i % 3 === 0) patch(ctx, m.off, b, offAmount(t, 500 + i, 12 + (i % 5) * 2, 5, 0.2)); });
   }
-  birds(ctx, t, night);
+  birds(ctx, t * 0.7, night);
   patch(ctx, m.off, (night ? data.dark : data.light).hand as Rect, handOff(t));
 }
 
