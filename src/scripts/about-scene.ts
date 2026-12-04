@@ -27,12 +27,12 @@ const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * 
 
 // The crossing signal: steady, then flashing (as before a change) for a spell.
 function handOff(t: number) {
-  // Steady for a while, then a slow, unhurried flash (on about 0.9 s, off 0.7 s)
-  // for a spell, fading on and off as an old incandescent signal does.
-  const c = t % 30;
-  if (c < 18) return 0;
-  const f = (c - 18) % 1.6;
-  return f < 0.7 ? smooth(f / 0.15) * smooth((0.7 - f) / 0.15) : 0;
+  // Steady most of the time, then a spell of flashing as the light is about to
+  // change: on about 1 s, off about 0.7 s, easing as an incandescent lamp does.
+  const c = t % 40;
+  if (c < 26) return 0;
+  const f = (c - 26) % 1.7;
+  return f > 1 ? smooth((f - 1) / 0.12) * smooth((1.7 - f) / 0.12) : 0;
 }
 // A light switched off for a spell now and then, each on its own rhythm.
 function offAmount(t: number, seed: number, period: number, dur: number, fade: number) {
@@ -174,7 +174,6 @@ function stars(ctx: Ctx, t: number) {
 
 // Cars along the bridge deck, hidden behind the tower: small shapes by day,
 // headlights one way and tail lights the other by night.
-const BRIDGE = [[0, 1, 0.055], [0.37, 1, 0.05], [0.7, -1, 0.06], [0.15, -1, 0.052], [0.55, 1, 0.058], [0.85, -1, 0.054], [0.25, 1, 0.062], [0.45, -1, 0.057], [0.92, 1, 0.051]];
 const deckLen = DECK.slice(1).reduce((L, p, i) => L + Math.hypot(p[0] - DECK[i][0], p[1] - DECK[i][1]), 0);
 function onDeck(u: number) {
   let s = u * deckLen;
@@ -186,7 +185,7 @@ function onDeck(u: number) {
   return DECK[DECK.length - 1];
 }
 function bridgeCars(ctx: Ctx, t: number, night: boolean, base: HTMLImageElement) {
-  if (night) return nightBridgeCars(ctx, t, true);
+  if (night) return nightBridgeCars(ctx, t);
   soft(ctx, 480, 110, (c) => dayBridgeCars(c, t), 0.95, 2);
   inFront(ctx, base);
 }
@@ -217,33 +216,66 @@ function inFront(ctx: Ctx, base: HTMLImageElement) {
   ctx.restore();
 }
 function dayBridgeCars(ctx: Ctx, t: number) {
-  BRIDGE.forEach(([o, dir, v], i) => {
-    let u = (o + t * v * 0.6) % 1; if (dir < 0) u = 1 - u;
-    const x = 467 + u * (833 - 467), y = railY(x) + 7;   // the road, just behind the railing
-    const ang = Math.atan2(railY(x + 4) - railY(x - 4), 8);
-    const fade = smooth(u / 0.06) * smooth((1 - u) / 0.06);
-    ctx.save(); ctx.globalAlpha = fade * 0.9;
-    ctx.translate(x, y); ctx.rotate(ang);
-    paintedCar(ctx, 0, 0, 30, dir, BRIDGE_FLEET[i % BRIDGE_FLEET.length], AIR_BRIDGE, 0.45);
-    ctx.restore();
+  const L = 833 - 467;
+  [1, -1].forEach((dir, li) => {
+    for (const [d, car] of along(BRIDGE_LANES[li], t, L, 9)) {
+      const u = dir > 0 ? d / L : 1 - d / L;
+      const x = 467 + u * L, y = railY(x) + 7;   // the road, just behind the railing
+      const ang = Math.atan2(railY(x + 4) - railY(x - 4), 8);
+      ctx.save(); ctx.globalAlpha = smooth(d / 20) * smooth((L - d) / 20) * 0.9;
+      ctx.translate(x, y); ctx.rotate(ang);
+      paintedCar(ctx, 0, 0, 30, dir, BRIDGE_FLEET[Math.floor(car.pick * BRIDGE_FLEET.length)], AIR_BRIDGE, 0.45);
+      ctx.restore();
+    }
   });
 }
 
-function nightBridgeCars(ctx: Ctx, t: number, night: boolean) {
-  for (const [o, dir, v] of BRIDGE) {
-    let u = (o + t * v) % 1; if (dir < 0) u = 1 - u;
-    const [x, y] = onDeck(u);
-    if (x > TOWER[0] - 2 && x < TOWER[1] + 2) continue;
-    const fade = smooth(u / 0.06) * smooth((1 - u) / 0.06);
-    if (!night) {
-      ctx.fillStyle = `rgba(95, 92, 98, ${0.55 * fade})`;
-      ctx.beginPath(); ctx.roundRect(x - 4, y + 0.5, 8, 3.2, 1.2); ctx.fill();
-      continue;
+function nightBridgeCars(ctx: Ctx, t: number) {
+  // Cars' lights along the deck, hidden behind the tower: headlights one way, tail lights the other.
+  [1, -1].forEach((dir, li) => {
+    for (const [d] of along(BRIDGE_LANES[li], t, deckLen, 8)) {
+      const u = dir > 0 ? d / deckLen : 1 - d / deckLen;
+      const [x, y] = onDeck(u);
+      if (x > TOWER[0] - 2 && x < TOWER[1] + 2) continue;
+      const fade = smooth(d / 20) * smooth((deckLen - d) / 20);
+      const col = dir > 0 ? [255, 236, 200] : [255, 70, 50];
+      for (const dx of [-1.6, 1.6]) glow(ctx, x + dx, y + 3, 3.2, col, 0.85 * fade);
     }
-    const col = dir > 0 ? [255, 236, 200] : [255, 70, 50];
-    for (const dx of [-1.6, 1.6]) glow(ctx, x + dx, y + 3, 3.2, col, 0.85 * fade);
-  }
+  });
 }
+
+// Traffic that never runs on a loop you could spot: each lane has its own list
+// of vehicles for the next 20 minutes, arriving at irregular gaps (now and then
+// a few close together), each with its own speed and a gentle surge and ease,
+// and a faster one closes up and follows a slower one rather than passing it.
+const HORIZON = 1200;
+interface Car { start: number; v: number; ph: number; pick: number }
+function lane(seed: number, gapMin: number, gapMax: number, vMin: number, vMax: number): Car[] {
+  const r = rnd(seed), cars: Car[] = [];
+  let at = r() * gapMax;
+  while (at < HORIZON) {
+    cars.push({ start: at, v: vMin + r() * (vMax - vMin), ph: r() * 6.28, pick: r() });
+    at += r() < 0.25 ? 1.2 + r() * 1.6 : gapMin + r() * (gapMax - gapMin);   // sometimes a little bunch
+  }
+  return cars;
+}
+// Where each vehicle is along a lane of `length` (0 = where it enters), keeping `gap` behind the one ahead.
+function along(cars: Car[], t: number, length: number, gap: number) {
+  const tt = t % HORIZON, out: [number, Car][] = [];
+  let ahead = Infinity;
+  for (const c of cars) {
+    if (c.start > tt) break;
+    const dt = tt - c.start;
+    let x = c.v * dt + 2.5 * Math.sin(dt * 0.35 + c.ph) - 2.5 * Math.sin(c.ph);
+    x = Math.min(x, ahead - gap);
+    ahead = x;
+    if (x > length + gap) continue;
+    if (x > -gap) out.push([x, c]);
+  }
+  return out;
+}
+const CROSS_LANES = [lane(910, 4, 15, 10, 19), lane(920, 5, 17, 9, 17)];
+const BRIDGE_LANES = [lane(930, 4, 14, 4, 7.5), lane(940, 5, 16, 3.5, 7)];
 
 // Traffic along the cross street at the end of the block (the waterfront road
 // under the bridge): small cars side-on, both ways, between the planter on the
@@ -259,14 +291,11 @@ function crossTraffic(ctx: Ctx, t: number, night: boolean) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, CW * CR, CH * CR);
   c.setTransform(CR, 0, 0, CR, -CX * CR, -CY * CR);
   CROSS.lanes.forEach(([yb, sc, dir], li) => {
-    const r = rnd(900 + li), span = CW + 2 * CROSS.len * sc + 120;
-    const laneSpeed = 22 + r() * 10;   // one speed per lane: they keep their gaps
-    for (let k = 0; k < 3; k++) {
-      const speed = night ? 22 + r() * 10 : laneSpeed, col = COLORS[Math.floor(r() * COLORS.length)];
-      const u = (t * speed + r() * 60 + (k * span) / 3) % span;
+    const span = CW + 2 * CROSS.len * sc + 20;
+    for (const [u, car] of along(CROSS_LANES[li], t, span, CROSS.len * sc * 1.25)) {
       const cx = dir > 0 ? CX - CROSS.len * sc + u : CX + CW + CROSS.len * sc - u;
-      if (night) sideCar(c, cx, yb, sc, dir, col, night);
-      else paintedCar(c, cx, yb, CROSS.len * sc * 1.05, dir, CROSS_FLEET[(li * 3 + k) % CROSS_FLEET.length], AIR_CROSS, 0.44);
+      if (night) sideCar(c, cx, yb, sc, dir, COLORS[Math.floor(car.pick * COLORS.length)], night);
+      else paintedCar(c, cx, yb, CROSS.len * sc * 1.05, dir, CROSS_FLEET[Math.floor(car.pick * CROSS_FLEET.length)], AIR_CROSS, 0.44);
     }
   });
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -487,11 +516,10 @@ function ripple(ctx: Ctx, base: HTMLImageElement, [x0, y0, x1, y1]: number[], t:
 function draw(ctx: Ctx, m: Mode, haze: HTMLImageElement, night: boolean, t: number) {
   ctx.drawImage(m.base, 0, 0, S, S);
   if (night) for (const r of data.dark.road) ripple(ctx, m.base, r, t);
-  // Paced as things move seen from this far off: traffic unhurried across the
-  // end of the block, slower still on the bridge, the mist and clouds barely
-  // drifting, the gulls wheeling slowly.
-  crossTraffic(ctx, t * 0.55, night);
-  bridgeCars(ctx, t * 0.4, night, m.base);
+  // Paced as things move seen from this far off: the mist and clouds barely
+  // drifting, the gulls wheeling slowly (traffic keeps its own speeds).
+  crossTraffic(ctx, t, night);
+  bridgeCars(ctx, t, night, m.base);
   if (!night) {
     clouds(ctx, haze, m.sky, t * 0.3, false);
     mist(ctx, haze, t * 0.25);
@@ -529,7 +557,8 @@ export function mountAboutScene(canvas: HTMLCanvasElement, opts: { active: () =>
     if (now - last < 1000 / FPS - 2) return;
     last = now;
     const night = opts.night();
-    draw(ctx, night ? a.night : a.day, a.haze, night, now / 1000 - t0);
+    const tNow = performance.now() / 1000 - t0;
+    draw(ctx, night ? a.night : a.day, a.haze, night, tNow);   // (the clock, not the frame timestamp)
     canvas.hidden = false;
   };
   const start = () => {
