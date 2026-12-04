@@ -94,7 +94,53 @@ function mist(ctx: Ctx, haze: HTMLImageElement, t: number) {
 
 // Gulls circling over the skyline, as on a thermal: each on its own tilted loop,
 // mostly gliding, a few wingbeats now and then, a touch bigger on the near side.
+// A few gulls wheeling over the skyline, as on a thermal: dark silhouettes,
+// body and swept wings, mostly gliding with a few wingbeats now and then, each
+// on its own wide loop (a little bigger on the near side), always in view.
+function bird(ctx: Ctx, x: number, y: number, span: number, flap: number, heading: number) {
+  const h = span / 2, tip = -flap * h * 0.5, elbow = -flap * h * 0.18 - h * 0.1;
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(x + side * h * 0.06, y - h * 0.02);
+    ctx.quadraticCurveTo(x + side * h * 0.42, y + elbow - h * 0.1, x + side * h, y + tip);           // leading edge
+    ctx.quadraticCurveTo(x + side * h * 0.5, y + elbow + h * 0.1, x + side * h * 0.04, y + h * 0.1);   // trailing edge
+  }
+  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + heading * h * 0.06, y + h * 0.04, h * 0.2, h * 0.065, 0, 0, 7); ctx.fill();   // body
+}
+// By day they're drawn small and scaled up, and hazed toward the sky, so they
+// come out as soft as the painting (night keeps the earlier, finer ones).
+const softLayer = layer(S / 2, 300);
+function soft(ctx: Ctx, y0: number, h: number, paint: (c: Ctx) => void, alpha: number) {
+  const c = softLayer.getContext('2d')!;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S / 2, 300);
+  c.setTransform(0.5, 0, 0, 0.5, 0, -y0 * 0.5);
+  paint(c);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.filter = 'blur(0.6px)';
+  ctx.drawImage(softLayer, 0, 0, S / 2, h / 2, 0, y0, S, h);
+  ctx.restore();
+}
 function birds(ctx: Ctx, t: number, night: boolean) {
+  if (night) return nightBirds(ctx, t, true);
+  soft(ctx, 360, 160, (c) => dayBirds(c, t), 0.85);
+}
+function dayBirds(ctx: Ctx, t: number) {
+  for (let i = 0; i < 4; i++) {
+    const r = rnd(310 + i);
+    const cx = 380 + r() * 380, cy = 400 + r() * 30, rx = 70 + r() * 90, ry = 10 + r() * 10;
+    const speed = (0.09 + r() * 0.06) * (i % 2 ? 1 : -1), ph = r() * 6.28;
+    const a = ph + t * speed, depth = Math.sin(a);
+    const x = cx + rx * Math.cos(a), y = cy + ry * depth + 4 * Math.sin(t * 0.3 + ph);
+    const span = (24 + r() * 8) * (1 + 0.18 * depth);
+    const beating = Math.sin(t * 0.45 + ph * 2) > 0.6;
+    const flap = beating ? Math.sin(t * 7.5 + ph) : 0.25 + 0.12 * Math.sin(t * 0.9 + ph);   // gliding: wings held a little up
+    ctx.fillStyle = `rgba(112, 108, 120, ${0.7 + 0.12 * depth})`;   // a hazy grey-mauve, like the far towers
+    bird(ctx, x, y, span, flap, Math.sign(-Math.sin(a) * speed) || 1);
+  }
+}
+
+function nightBirds(ctx: Ctx, t: number, night: boolean) {
   ctx.lineCap = 'round';
   for (let i = 0; i < (night ? 3 : 8); i++) {
     const r = rnd(300 + i);
@@ -138,6 +184,28 @@ function onDeck(u: number) {
   return DECK[DECK.length - 1];
 }
 function bridgeCars(ctx: Ctx, t: number, night: boolean) {
+  if (night) return nightBridgeCars(ctx, t, true);
+  soft(ctx, 480, 110, (c) => dayBridgeCars(c, t), 0.8);
+}
+const BRIDGE_COLORS = [[70, 96, 150], [235, 232, 226], [170, 60, 52], [215, 175, 70], [120, 130, 140]];   // blue, white, red, a cab, grey
+function dayBridgeCars(ctx: Ctx, t: number) {
+  const night = false;
+  // Small cars side-on along the deck, tilted with it, hidden behind the
+  // tower; drawn like the cross street's (hazed by day, lit by night).
+  BRIDGE.forEach(([o, dir, v], i) => {
+    let u = (o + t * v * 0.6) % 1; if (dir < 0) u = 1 - u;
+    const [x, y] = onDeck(u), [xa, ya] = onDeck(Math.min(1, u + 0.01)), [xb, yb] = onDeck(Math.max(0, u - 0.01));
+    if (x > TOWER[0] - 14 && x < TOWER[1] + 14) return;
+    const fade = smooth(u / 0.06) * smooth((1 - u) / 0.06);
+    const col = BRIDGE_COLORS[(i * 2) % BRIDGE_COLORS.length];
+    ctx.save(); ctx.globalAlpha = fade * (night ? 0.95 : 0.85);
+    ctx.translate(x, y - 1); ctx.rotate(Math.atan2(ya - yb, xa - xb));
+    sideCar(ctx, 0, 2, 0.7, dir, col, night, 0.4);   // sunk a little into the deck, far into the haze
+    ctx.restore();
+  });
+}
+
+function nightBridgeCars(ctx: Ctx, t: number, night: boolean) {
   for (const [o, dir, v] of BRIDGE) {
     let u = (o + t * v) % 1; if (dir < 0) u = 1 - u;
     const [x, y] = onDeck(u);
@@ -182,9 +250,9 @@ function crossTraffic(ctx: Ctx, t: number, night: boolean) {
   c.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = night ? 0.92 : 0.8; ctx.drawImage(crossLayer, CX, CY, CW, CH); ctx.globalAlpha = 1;
 }
-function sideCar(ctx: Ctx, cx: number, yb: number, sc: number, dir: number, col: number[], night: boolean) {
+function sideCar(ctx: Ctx, cx: number, yb: number, sc: number, dir: number, col: number[], night: boolean, hazeK?: number) {
   const L = CROSS.len * sc, H = CROSS.h * sc, x = cx - L / 2, top = yb - H;
-  const haze = night ? [20, 20, 28] : [228, 220, 210], k = night ? 0.78 : 0.55;
+  const haze = night ? [20, 20, 28] : hazeK ? [214, 208, 214] : [226, 206, 200], k = hazeK ?? (night ? 0.78 : 0.55);
   const c = col.map((v, i) => Math.round(v * (1 - k) + haze[i] * k));
   const shade = c.map((v) => Math.round(v * 0.72));
   ctx.fillStyle = `rgb(${c})`;
