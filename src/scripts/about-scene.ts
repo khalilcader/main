@@ -27,10 +27,12 @@ const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * 
 
 // The crossing signal: steady, then flashing (as before a change) for a spell.
 function handOff(t: number) {
-  const c = t % 18;
-  if (c < 9) return 0;
-  const f = (c - 9) % 1;
-  return f < 0.5 ? smooth(f / 0.06) * smooth((0.5 - f) / 0.06) : 0;
+  // Steady for a while, then a slow, unhurried flash (on about 0.9 s, off 0.7 s)
+  // for a spell, fading on and off as an old incandescent signal does.
+  const c = t % 30;
+  if (c < 18) return 0;
+  const f = (c - 18) % 1.6;
+  return f < 0.7 ? smooth(f / 0.15) * smooth((0.7 - f) / 0.15) : 0;
 }
 // A light switched off for a spell now and then, each on its own rhythm.
 function offAmount(t: number, seed: number, period: number, dur: number, fade: number) {
