@@ -32,6 +32,7 @@ const jobs = [
           <div class={`scene-layer ${layer}`}>
             <img class="day" src={`${import.meta.env.BASE_URL}images/about-nyc-light.webp`} alt="" width="1000" height="1000" />
             <img class="night" src={`${import.meta.env.BASE_URL}images/about-nyc-dark.webp`} alt="" width="1000" height="1000" />
+            {layer === 'sharp' && <canvas class="scene-anim" width="1000" height="1000" hidden></canvas>}
           </div>
         ))}
         <div class="scene-grain"></div>
@@ -81,6 +82,19 @@ const jobs = [
     try { mountTreeShadow(daylight); } catch (err) { console.warn('Daylight shader failed', err); }
   };
   const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn) : setTimeout(fn, 200));
+  // The scene comes alive (about-scene.ts) while the card is open; with
+  // reduced motion it stays the still painting.
+  const sceneCanvas = document.querySelector<HTMLCanvasElement>('.scene-anim');
+  const dialog = document.getElementById('about');
+  if (sceneCanvas && dialog && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const root = document.documentElement;
+    import('../scripts/about-scene').then(({ mountAboutScene }) => mountAboutScene(sceneCanvas, {
+      active: () => !dialog.hidden,
+      // The painting the card shows (--about-scene-day: 1 by day, 0 by night).
+      night: () => parseFloat(getComputedStyle(root).getPropertyValue('--about-scene-day')) < 0.5,
+      onChange: (f) => new MutationObserver(f).observe(dialog, { attributes: true, attributeFilter: ['hidden'] }),
+    }));
+  }
   if (document.readyState === 'complete') idle(mount);
   else addEventListener('load', () => idle(mount), { once: true });
 </script>
@@ -184,6 +198,8 @@ const jobs = [
     position: absolute; inset: 0; width: 100%; height: 100%; max-width: none;
     object-fit: cover; object-position: 50% 69%;   /* from the faded skyline down past the taxi to the curb */
   }
+  .scene-layer .scene-anim { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 69%; }   /* as the paintings */
+  .scene-layer .scene-anim[hidden] { display: none; }
   .scene-layer .day { opacity: var(--about-scene-day); }
   .scene-layer .night { opacity: calc(1 - var(--about-scene-day)); }
   .scene-layer.sharp {
