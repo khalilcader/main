@@ -289,8 +289,9 @@ function ripple(ctx: Ctx, base: HTMLImageElement, [x0, y0, x1, y1]: number[], t:
 function draw(ctx: Ctx, m: Mode, haze: HTMLImageElement, night: boolean, t: number) {
   ctx.drawImage(m.base, 0, 0, S, S);
   if (night) for (const r of data.dark.road) ripple(ctx, m.base, r, t);
-  crossTraffic(ctx, t, night);
-  bridgeCars(ctx, t, night);
+  // Traffic by night only: its lights read well in the dark; by day the drawn
+  // cars didn't match the painting.
+  if (night) { crossTraffic(ctx, t, night); bridgeCars(ctx, t, night); }
   if (!night) {
     clouds(ctx, haze, m.sky, t, false);
     mist(ctx, haze, t);
