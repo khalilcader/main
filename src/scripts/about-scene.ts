@@ -183,24 +183,46 @@ function onDeck(u: number) {
   }
   return DECK[DECK.length - 1];
 }
-function bridgeCars(ctx: Ctx, t: number, night: boolean) {
+function bridgeCars(ctx: Ctx, t: number, night: boolean, base: HTMLImageElement) {
   if (night) return nightBridgeCars(ctx, t, true);
   soft(ctx, 480, 110, (c) => dayBridgeCars(c, t), 0.95);
+  inFront(ctx, base);
 }
-const BRIDGE_COLORS = [[70, 96, 150], [235, 232, 226], [170, 60, 52], [215, 175, 70], [120, 130, 140]];   // blue, white, red, a cab, grey
+// The bridge's railing (its top edge, left of the tower and right of it); by
+// day the traffic drives just behind it, roofs showing over the balusters.
+const RAIL = [[467, 567], [517, 558], [617, 540], [645, 540], [700, 527], [760, 513], [790, 504], [833, 497]];
+function railY(x: number) {
+  for (let i = 1; i < RAIL.length; i++) if (x <= RAIL[i][0]) { const [x0, y0] = RAIL[i - 1], [x1, y1] = RAIL[i]; return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0); }
+  return RAIL[RAIL.length - 1][1];
+}
+// What stands in front of the traffic, redrawn from the painting over it: the
+// railing (balusters, so a little of the cars shows between them) and the
+// tower's stone (the cars pass behind it, seen only through its arches).
+function inFront(ctx: Ctx, base: HTMLImageElement) {
+  ctx.save();
+  ctx.beginPath();
+  RAIL.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + 1) : ctx.moveTo(x, y + 1)));
+  for (let i = RAIL.length - 1; i >= 0; i--) ctx.lineTo(RAIL[i][0], RAIL[i][1] + 14);
+  ctx.closePath();
+  ctx.clip();
+  ctx.globalAlpha = 0.72; ctx.drawImage(base, 0, 0, S, S);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(615, 470, 117, 95);
+  ctx.rect(645, 470, 14, 63); ctx.rect(683, 470, 17, 63);   // the arches: the cars show through them
+  ctx.clip('evenodd');
+  ctx.drawImage(base, 0, 0, S, S);
+  ctx.restore();
+}
 function dayBridgeCars(ctx: Ctx, t: number) {
-  const night = false;
-  // Small cars side-on along the deck, tilted with it, hidden behind the
-  // tower; drawn like the cross street's (hazed by day, lit by night).
   BRIDGE.forEach(([o, dir, v], i) => {
     let u = (o + t * v * 0.6) % 1; if (dir < 0) u = 1 - u;
-    const [x, y] = onDeck(u), [xa, ya] = onDeck(Math.min(1, u + 0.01)), [xb, yb] = onDeck(Math.max(0, u - 0.01));
-    if (x > TOWER[0] - 14 && x < TOWER[1] + 14) return;
+    const x = 467 + u * (833 - 467), y = railY(x) + 7;   // the road, just behind the railing
+    const ang = Math.atan2(railY(x + 4) - railY(x - 4), 8);
     const fade = smooth(u / 0.06) * smooth((1 - u) / 0.06);
-    const col = BRIDGE_COLORS[(i * 2) % BRIDGE_COLORS.length];
-    ctx.save(); ctx.globalAlpha = fade * (night ? 0.95 : 0.85);
-    ctx.translate(x, y - 1); ctx.rotate(Math.atan2(ya - yb, xa - xb));
-    paintedCar(ctx, 0, 2, 26, dir, DAY_COLORS[(i * 2) % DAY_COLORS.length], AIR_BRIDGE, 0.5);   // sunk a little into the deck, far into the haze
+    ctx.save(); ctx.globalAlpha = fade * 0.9;
+    ctx.translate(x, y); ctx.rotate(ang);
+    paintedCar(ctx, 0, 0, 30, dir, BRIDGE_FLEET[i % BRIDGE_FLEET.length], AIR_BRIDGE, 0.45);
     ctx.restore();
   });
 }
@@ -235,12 +257,13 @@ function crossTraffic(ctx: Ctx, t: number, night: boolean) {
   c.setTransform(CR, 0, 0, CR, -CX * CR, -CY * CR);
   CROSS.lanes.forEach(([yb, sc, dir], li) => {
     const r = rnd(900 + li), span = CW + 2 * CROSS.len * sc + 120;
+    const laneSpeed = 22 + r() * 10;   // one speed per lane: they keep their gaps
     for (let k = 0; k < 3; k++) {
-      const speed = 22 + r() * 10, col = COLORS[Math.floor(r() * COLORS.length)];
+      const speed = night ? 22 + r() * 10 : laneSpeed, col = COLORS[Math.floor(r() * COLORS.length)];
       const u = (t * speed + r() * 60 + (k * span) / 3) % span;
       const cx = dir > 0 ? CX - CROSS.len * sc + u : CX + CW + CROSS.len * sc - u;
       if (night) sideCar(c, cx, yb, sc, dir, col, night);
-      else paintedCar(c, cx, yb, CROSS.len * sc * 1.05, dir, DAY_COLORS[(li * 3 + k) % DAY_COLORS.length], AIR_CROSS, 0.38);
+      else paintedCar(c, cx, yb, CROSS.len * sc * 1.05, dir, CROSS_FLEET[(li * 3 + k) % CROSS_FLEET.length], AIR_CROSS, 0.38);
     }
   });
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -292,44 +315,98 @@ function grain() {
   for (let i = 0; i < d.data.length; i += 4) { const v = 110 + r() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   g.putImageData(d, 0, 0); return grainTile;
 }
-function carSprite(col: number[], dir: number, air: number[], k: number) {
-  const key = `${col}|${dir}|${air}|${k}`;
+type Kind = 'sedan' | 'cab' | 'hatch' | 'suv' | 'pickup' | 'van' | 'bus';
+// Each kind in profile, facing right, in a box W x H whose wheels sit on y = H - 3.
+const KINDS: Record<Kind, { W: number; H: number; wheels: number[]; r: number; lamp: number }> = {
+  sedan: { W: 180, H: 66, wheels: [44, 140], r: 11, lamp: 168 },
+  cab: { W: 180, H: 66, wheels: [44, 140], r: 11, lamp: 168 },
+  hatch: { W: 150, H: 66, wheels: [38, 116], r: 11, lamp: 136 },
+  suv: { W: 186, H: 74, wheels: [46, 146], r: 13, lamp: 172 },
+  pickup: { W: 192, H: 70, wheels: [42, 152], r: 12, lamp: 178 },
+  van: { W: 212, H: 86, wheels: [42, 132, 178], r: 12, lamp: 198 },
+  bus: { W: 330, H: 96, wheels: [62, 262], r: 13, lamp: 318 },   // (drawn at 0.8: a short city bus at this distance)
+};
+function shape(g: Ctx, kind: Kind) {
+  g.beginPath();
+  switch (kind) {
+    case 'sedan': case 'cab':
+      g.moveTo(10, 50); g.quadraticCurveTo(6, 40, 14, 34); g.lineTo(48, 30); g.quadraticCurveTo(62, 14, 82, 12); g.lineTo(118, 12);
+      g.quadraticCurveTo(132, 14, 142, 29); g.lineTo(166, 33); g.quadraticCurveTo(176, 36, 174, 48); g.lineTo(170, 54); g.lineTo(14, 54); break;
+    case 'hatch':
+      g.moveTo(10, 50); g.quadraticCurveTo(6, 40, 12, 22); g.quadraticCurveTo(16, 12, 30, 12); g.lineTo(84, 12);
+      g.quadraticCurveTo(98, 13, 110, 28); g.lineTo(134, 33); g.quadraticCurveTo(144, 37, 142, 48); g.lineTo(138, 54); g.lineTo(14, 54); break;
+    case 'suv':
+      g.moveTo(10, 60); g.lineTo(10, 20); g.quadraticCurveTo(11, 10, 24, 10); g.lineTo(130, 10);
+      g.quadraticCurveTo(142, 11, 150, 30); g.lineTo(174, 34); g.quadraticCurveTo(182, 38, 181, 50); g.lineTo(178, 62); g.lineTo(14, 62); break;
+    case 'pickup':
+      g.moveTo(10, 58); g.lineTo(10, 34); g.lineTo(98, 34); g.lineTo(98, 18); g.quadraticCurveTo(100, 12, 112, 12); g.lineTo(130, 12);
+      g.quadraticCurveTo(142, 14, 150, 30); g.lineTo(178, 34); g.quadraticCurveTo(187, 38, 186, 50); g.lineTo(182, 58); break;
+    case 'van':
+      g.moveTo(8, 74); g.lineTo(8, 10); g.quadraticCurveTo(8, 6, 14, 6); g.lineTo(150, 6); g.lineTo(150, 30); g.lineTo(176, 30);
+      g.quadraticCurveTo(194, 32, 202, 52); g.lineTo(206, 72); g.lineTo(204, 76); g.lineTo(8, 76); break;
+    case 'bus':
+      g.moveTo(6, 84); g.lineTo(6, 16); g.quadraticCurveTo(6, 8, 16, 8); g.lineTo(312, 8); g.quadraticCurveTo(324, 8, 325, 22);
+      g.lineTo(326, 82); g.lineTo(322, 86); g.lineTo(8, 86); break;
+  }
+  g.closePath();
+}
+function windows(g: Ctx, kind: Kind) {
+  const quad = (pts: number[][]) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); g.fill(); };
+  switch (kind) {
+    case 'sedan': case 'cab': quad([[56, 30], [74, 17], [98, 16], [98, 30]]); quad([[103, 16], [116, 16], [136, 30], [103, 30]]); break;
+    case 'hatch': quad([[18, 28], [24, 17], [56, 16], [56, 28]]); quad([[61, 16], [82, 16], [104, 28], [61, 28]]); break;
+    case 'suv': quad([[18, 30], [20, 16], [64, 15], [64, 30]]); quad([[69, 15], [104, 15], [104, 30], [69, 30]]); quad([[109, 15], [130, 15], [144, 30], [109, 30]]); break;
+    case 'pickup': quad([[104, 18], [130, 17], [144, 32], [104, 32]]); break;
+    case 'van': quad([[156, 34], [176, 34], [190, 50], [156, 50]]); break;
+    case 'bus': for (let x = 22; x < 296; x += 34) quad([[x, 20], [x + 28, 20], [x + 28, 44], [x, 44]]); quad([[300, 20], [318, 20], [320, 52], [300, 52]]); break;
+  }
+}
+function carSprite(kind: Kind, col: number[], dir: number, air: number[], k: number) {
+  const key = `${kind}|${col}|${dir}|${air}|${k}`;
   let c = sprites.get(key); if (c) return c;
-  c = layer(SPRITE_W, SPRITE_H); const g = c.getContext('2d')!;
-  g.translate(dir > 0 ? 0 : SPRITE_W, 0); g.scale(dir > 0 ? 1 : -1, 1);   // drawn facing right
-  const [r0, g0, b0] = col, mix = (f: number, add = 0) => `rgb(${[r0, g0, b0].map((v) => Math.max(0, Math.min(255, Math.round(v * f + add))))})`;
+  const K = KINDS[kind], W = K.W, H = K.H;
+  c = layer(W, H); const g = c.getContext('2d')!;
+  g.translate(dir > 0 ? 0 : W, 0); g.scale(dir > 0 ? 1 : -1, 1);   // drawn facing right
+  const mix = (f: number, add = 0, cc = col) => `rgb(${cc.map((v) => Math.max(0, Math.min(255, Math.round(v * f + add))))})`;
   // shadow on the road
-  const sh = g.createRadialGradient(90, 60, 4, 90, 60, 86); sh.addColorStop(0, 'rgba(60,40,30,0.35)'); sh.addColorStop(1, 'rgba(60,40,30,0)');
-  g.save(); g.scale(1, 0.12); g.fillStyle = sh; g.fillRect(0, 60 / 0.12 - 90, 180, 180); g.restore();
-  // body: a sedan in profile
-  const body = g.createLinearGradient(0, 22, 0, 56); body.addColorStop(0, mix(1.12, 18)); body.addColorStop(0.45, mix(1)); body.addColorStop(1, mix(0.62));
-  g.fillStyle = body; g.beginPath();
-  g.moveTo(10, 50); g.quadraticCurveTo(6, 40, 14, 34); g.lineTo(48, 30); g.quadraticCurveTo(62, 14, 82, 12); g.lineTo(118, 12);
-  g.quadraticCurveTo(132, 14, 142, 29); g.lineTo(166, 33); g.quadraticCurveTo(176, 36, 174, 48); g.lineTo(170, 54); g.lineTo(14, 54); g.closePath(); g.fill();
-  // glass, catching the pale sky above and darker below
-  const glass = g.createLinearGradient(0, 15, 0, 30); glass.addColorStop(0, 'rgba(225,222,228,0.95)'); glass.addColorStop(1, 'rgba(70,74,90,0.95)');
-  g.fillStyle = glass; g.beginPath(); g.moveTo(56, 30); g.quadraticCurveTo(66, 17, 84, 16); g.lineTo(98, 16); g.lineTo(98, 30); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(103, 16); g.lineTo(116, 16); g.quadraticCurveTo(128, 18, 136, 30); g.lineTo(103, 30); g.closePath(); g.fill();
+  const sh = g.createRadialGradient(W / 2, H - 6, 4, W / 2, H - 6, W / 2); sh.addColorStop(0, 'rgba(60,40,30,0.35)'); sh.addColorStop(1, 'rgba(60,40,30,0)');
+  g.save(); g.scale(1, 0.12); g.fillStyle = sh; g.fillRect(0, (H - 6) / 0.12 - W / 2, W, W); g.restore();
+  // body: sunlit on top, shadowed at the sills (the smaller outlines sit on the box's floor)
+  g.save(); g.translate(0, H - (kind === 'suv' ? 74 : kind === 'pickup' ? 70 : kind === 'van' ? 86 : kind === 'bus' ? 96 : 66));
+  const body = g.createLinearGradient(0, 8, 0, H - 10); body.addColorStop(0, mix(1.12, 18)); body.addColorStop(0.45, mix(1)); body.addColorStop(1, mix(0.62));
+  g.fillStyle = body; shape(g, kind); g.fill();
+  if (kind === 'bus') { g.fillStyle = mix(1, 0, [44, 92, 170]); g.fillRect(6, 54, 320, 10); }   // a city bus: white with a blue band
+  if (kind === 'van') { g.fillStyle = mix(0.85); g.fillRect(150, 30, 2, 44); }                 // where the box meets the cab
+  if (kind === 'pickup') { g.fillStyle = mix(0.55); g.fillRect(14, 34, 82, 3); }               // the bed's rim
+  const glass = g.createLinearGradient(0, 15, 0, 48); glass.addColorStop(0, 'rgba(225,222,228,0.95)'); glass.addColorStop(1, 'rgba(70,74,90,0.95)');
+  g.fillStyle = glass; windows(g, kind);
+  if (kind === 'cab') { g.fillStyle = 'rgb(245, 238, 220)'; g.fillRect(88, 5, 24, 7); g.fillStyle = 'rgb(200, 150, 60)'; g.fillRect(88, 11, 24, 1.5); }   // the roof light
   // a highlight along the shoulder, the sun from the left like the painting's
-  g.strokeStyle = mix(1.2, 40); g.globalAlpha = 0.5; g.lineWidth = 2; g.beginPath(); g.moveTo(16, 35); g.lineTo(166, 35); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = mix(1.2, 40); g.globalAlpha = 0.45; g.lineWidth = 2; g.beginPath();
+  const sy = kind === 'bus' ? 50 : kind === 'van' ? 52 : 35; g.moveTo(14, sy); g.lineTo(W - 14, sy); g.stroke(); g.globalAlpha = 1;
+  g.restore();
   // tyres and lamps
-  for (const x of [44, 140]) { const w = g.createRadialGradient(x, 52, 1, x, 52, 11); w.addColorStop(0, '#5a5658'); w.addColorStop(0.55, '#2a2829'); w.addColorStop(1, 'rgba(30,28,29,0.6)'); g.fillStyle = w; g.beginPath(); g.arc(x, 52, 11, 0, 7); g.fill(); }
-  g.fillStyle = 'rgba(255,240,205,0.9)'; g.fillRect(168, 38, 5, 4);
-  g.fillStyle = 'rgba(190,50,40,0.85)'; g.fillRect(9, 38, 4, 4);
-  // grain, then the air between us and it
+  for (const x of K.wheels) { const y = H - 3 - K.r; const w = g.createRadialGradient(x, y, 1, x, y, K.r); w.addColorStop(0, '#5a5658'); w.addColorStop(0.55, '#2a2829'); w.addColorStop(1, 'rgba(30,28,29,0.6)'); g.fillStyle = w; g.beginPath(); g.arc(x, y, K.r, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(255,240,205,0.9)'; g.fillRect(K.lamp, H - 28, 5, 4);
+  g.fillStyle = 'rgba(190,50,40,0.85)'; g.fillRect(9, H - 28, 4, 4);
+  // grain, then the air between us and it (only on the vehicle)
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.14; g.fillStyle = g.createPattern(grain(), 'repeat')!; g.fillRect(0, 0, SPRITE_W, SPRITE_H);   // only on the car
-  g.globalCompositeOperation = 'source-atop'; g.globalAlpha = k; g.fillStyle = `rgb(${air})`; g.fillRect(0, 0, SPRITE_W, SPRITE_H);
+  g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.14; g.fillStyle = g.createPattern(grain(), 'repeat')!; g.fillRect(0, 0, W, H);
+  g.globalAlpha = k; g.fillStyle = `rgb(${air})`; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   sprites.set(key, c); return c;
 }
-function paintedCar(ctx: Ctx, cx: number, yb: number, len: number, dir: number, col: number[], air: number[], k: number) {
-  const s = len / 164, w = SPRITE_W * s, h = SPRITE_H * s;
+// len: the length a sedan would have there (others are longer or shorter in proportion).
+function paintedCar(ctx: Ctx, cx: number, yb: number, len: number, dir: number, v: Vehicle, air: number[], k: number) {
+  const K = KINDS[v[0]], s = (len / 164) * (v[0] === 'bus' ? 0.8 : 1), w = K.W * s, h = K.H * s;
   ctx.save(); ctx.filter = `blur(${Math.max(0.3, len / 60).toFixed(2)}px)`;
-  ctx.drawImage(carSprite(col, dir, air, k), cx - w / 2, yb - 56 * s, w, h);
+  ctx.drawImage(carSprite(v[0], v[1], dir, air, k), cx - w / 2, yb - (K.H - 10) * s, w, h);
   ctx.restore();
 }
-const DAY_COLORS = [[60, 84, 140], [232, 230, 224], [168, 48, 42], [222, 176, 52], [112, 120, 128], [36, 40, 46]];   // blue, white, red, a cab, grey, black
+type Vehicle = [Kind, number[]];
+const BLUE = [60, 84, 140], WHITE = [232, 230, 224], RED = [168, 48, 42], CAB = [222, 176, 52], GREY = [112, 120, 128], BLACK = [36, 40, 46], GREEN = [70, 104, 84], SILVER = [180, 182, 184], BUS = [236, 236, 232];
+const CROSS_FLEET: Vehicle[] = [['cab', CAB], ['bus', BUS], ['sedan', BLUE], ['pickup', RED], ['hatch', SILVER], ['van', WHITE]];
+const BRIDGE_FLEET: Vehicle[] = [['sedan', GREY], ['cab', CAB], ['suv', BLACK], ['van', WHITE], ['hatch', RED], ['sedan', BLUE], ['bus', BUS], ['pickup', GREEN], ['cab', CAB]];
 const AIR_CROSS = [237, 206, 178], AIR_BRIDGE = [208, 185, 179];
 
 // By night, the wet road's reflections shimmer: thin bands shifted side to side.
@@ -345,7 +422,7 @@ function draw(ctx: Ctx, m: Mode, haze: HTMLImageElement, night: boolean, t: numb
   ctx.drawImage(m.base, 0, 0, S, S);
   if (night) for (const r of data.dark.road) ripple(ctx, m.base, r, t);
   crossTraffic(ctx, t, night);
-  bridgeCars(ctx, t, night);
+  bridgeCars(ctx, t, night, m.base);
   if (!night) {
     clouds(ctx, haze, m.sky, t, false);
     mist(ctx, haze, t);
