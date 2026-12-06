@@ -10,13 +10,13 @@ cover:
   video:
     webm: images/work/tab-bar-3.webm
     mp4: images/work/tab-bar-3.mp4
-    poster: images/work/tab-bar-3.jpg
+    poster: images/work/tab-bar-3b.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/tab-bar-3-dark.webm
       mp4: images/work/tab-bar-3-dark.mp4
-      poster: images/work/tab-bar-3-dark.jpg
-    start: 27   # thumbnail: holding the Projects tab, its menu of projects over the tab bar
-    rest: [0.5, 0.5, 1]   # thumbnail: centred, the whole film: the Projects tab's menu over the tab bar (within the film: no extended background, its edge showed as a seam)
+      poster: images/work/tab-bar-3b-dark.jpg
+    start: 2.8   # thumbnail: the "Say hello to tabs" card, settled, before its icons shimmer; the whole phone width with yellow at the sides
+    rest: [0.5, 0.5, 1]   # the whole film
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
