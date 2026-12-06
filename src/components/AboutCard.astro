@@ -138,7 +138,13 @@ const jobs = [
   /* Edge to edge: no inset at the sides or bottom, only its top corners round
      (smooth-corners.ts: --smooth-flat-bottom); the home bar's room is inside it. */
   :global(html.mobile) .about { align-items: flex-end; padding: 0; }
-  :global(html.mobile) .about-surface { --smooth-flat-bottom: 1; }
+  :global(html.mobile) .about-surface { --smooth-flat-bottom: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }   /* square at the bottom: rounded corners there showed the page through them */
+  /* Its hairline only along the top: down the screen's own edges it showed as
+     stray lines at the bottom corners. */
+  :global(html.mobile) .about-surface :global(.smooth-border) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 48px, transparent 96px);
+    mask-image: linear-gradient(to bottom, #000 0, #000 48px, transparent 96px);
+  }
   :global(html.mobile) .about-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   :global(html.mobile) .about-card {
     width: 100%; height: auto; max-height: calc(100dvh - var(--sheet-top-gap)); aspect-ratio: auto;
