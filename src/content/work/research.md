@@ -13,13 +13,13 @@ cover:
   video:
     webm: images/work/tool-use.webm
     mp4: images/work/tool-use.mp4
-    poster: images/work/tool-use.jpg
+    poster: images/work/tool-use-2.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/tool-use-dark.webm
       mp4: images/work/tool-use-dark.mp4
-      poster: images/work/tool-use-dark.jpg
-    start: 25   # thumbnail: in close on the reply and the Slack tool call card
-    rest: [0.5, 0.5, 1]   # the whole film
+      poster: images/work/tool-use-2-dark.jpg
+    start: 20.8   # thumbnail: the reply and the Slack tool call card, the phone pulled back
+    rest: [0.5, 0.5, 1]   # the whole film: the phone with green either side
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
