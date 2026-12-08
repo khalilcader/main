@@ -1,5 +1,5 @@
 ---
-title: Hold to Dictate
+title: Dictation
 summary: Placeholder summary. Replace with a one-line description of the project.
 role: Product designer
 year: "2025"
