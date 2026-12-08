@@ -11,15 +11,20 @@ cover:
   palette: teal
   alt: Claude on iPhone searching Slack, Calendar, Gmail and Google Drive, then summarising the week's most important items
   video:
-    webm: images/work/tool-use.webm
-    mp4: images/work/tool-use.mp4
-    poster: images/work/tool-use-4.jpg
+    webm: images/work/tool-use-5.webm
+    mp4: images/work/tool-use-5.mp4
+    poster: images/work/tool-use-5.jpg
     dark:   # the same film in dark mode, shown when the site is dark
-      webm: images/work/tool-use-dark.webm
-      mp4: images/work/tool-use-dark.mp4
-      poster: images/work/tool-use-4-dark.jpg
-    start: 20.8   # thumbnail: the phone with its bezel and the green around it (20.8 s), its screen showing the Slack tool call card written out (from 22.4 s, scaled into place)
-    rest: [0.5, 0.5, 1]   # the whole film: the phone with green either side
+      webm: images/work/tool-use-5-dark.webm
+      mp4: images/work/tool-use-5-dark.mp4
+      poster: images/work/tool-use-5-dark.jpg
+    # Thumbnail: the phone with its bezel and the green around it (19.8 s / 20.4 s
+    # dark), its screen showing the Slack tool call card written out (22.4 s / 22.8 s,
+    # scaled into place: the film pushes in before the text finishes), moved down
+    # 42 px so the green above matches the green to the left (the band continued
+    # from the film's own gradient).
+    start: 19.8
+    rest: [0.3177, 0.3472, 1.44]   # offset: in on the phone's top-left corner, its right third off the cover
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
