@@ -13,12 +13,12 @@ cover:
   video:
     webm: images/work/tool-use.webm
     mp4: images/work/tool-use.mp4
-    poster: images/work/tool-use-3.jpg
+    poster: images/work/tool-use-4.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/tool-use-dark.webm
       mp4: images/work/tool-use-dark.mp4
-      poster: images/work/tool-use-3-dark.jpg
-    start: 22.4   # thumbnail: the reply and the Slack tool call card, written out in full
+      poster: images/work/tool-use-4-dark.jpg
+    start: 20.8   # thumbnail: the phone with its bezel and the green around it (20.8 s), its screen showing the Slack tool call card written out (from 22.4 s, scaled into place)
     rest: [0.5, 0.5, 1]   # the whole film: the phone with green either side
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
