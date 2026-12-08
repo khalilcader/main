@@ -13,13 +13,16 @@ cover:
   video:
     webm: images/work/hold-to-dictate.webm
     mp4: images/work/hold-to-dictate.mp4
-    poster: images/work/hold-to-dictate.jpg
+    poster: images/work/hold-to-dictate-2.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/hold-to-dictate-dark.webm
       mp4: images/work/hold-to-dictate-dark.mp4
-      poster: images/work/hold-to-dictate-dark.jpg
-    start: 6.6   # thumbnail: holding to dictate, the words appearing over the waveform
-    rest: [0.5, 0.5, 1]   # the whole film
+      poster: images/work/hold-to-dictate-2-dark.jpg
+    # Thumbnail: the whole phone with the background either side (1.5 s), the
+    # composer and tab bar from 6.6 s (dictating, the words over the waveform)
+    # scaled into its screen: the film is in close by then.
+    start: 1.5
+    rest: [0.5, 0.615, 1.3]   # the lower part of the phone, background at the sides and below
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
 
