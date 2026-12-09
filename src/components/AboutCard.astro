@@ -81,22 +81,48 @@ const jobs = [
     if (!daylight) return;
     try { mountTreeShadow(daylight); } catch (err) { console.warn('Daylight shader failed', err); }
   };
-  const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn) : setTimeout(fn, 200));
+  // With a timeout: on a busy page an idle moment can be a long time coming, and the
+  // daylight shader then compiled on the first click, stalling the card's opening.
+  const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
   // The scene comes alive (about-scene.ts) while the card is open; with
   // reduced motion it stays the still painting.
   const sceneCanvas = document.querySelector<HTMLCanvasElement>('.scene-anim');
   const dialog = document.getElementById('about');
+  const root = document.documentElement;
+  let scene: Promise<{ prewarm: () => Promise<void> } | undefined> = Promise.resolve(undefined);
   if (sceneCanvas && dialog && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const root = document.documentElement;
-    import('../scripts/about-scene').then(({ mountAboutScene }) => mountAboutScene(sceneCanvas, {
-      active: () => !dialog.hidden,
+    scene = import('../scripts/about-scene').then(({ mountAboutScene }) => mountAboutScene(sceneCanvas, {
+      active: () => !dialog.hidden && !dialog.hasAttribute('data-warming'),
       // The painting the card shows (--about-scene-day: 1 by day, 0 by night).
       night: () => parseFloat(getComputedStyle(root).getPropertyValue('--about-scene-day')) < 0.5,
-      onChange: (f) => new MutationObserver(f).observe(dialog, { attributes: true, attributeFilter: ['hidden'] }),
+      onChange: (f) => new MutationObserver(f).observe(dialog, { attributes: true, attributeFilter: ['hidden', 'data-warming'] }),
     }));
   }
-  if (document.readyState === 'complete') idle(mount);
-  else addEventListener('load', () => idle(mount), { once: true });
+  // The first open used to do everything at once (decode the paintings, size
+  // and first-draw the daylight shader, build the scene's sprites), so the
+  // card stuttered as it grew. Now, once the page has settled, all of that is
+  // done ahead in idle moments: the pictures decoded, the scene drawn off
+  // screen, and the card laid out once unseen (visibility: hidden) so its
+  // canvases are sized and drawn. Nothing shows and nothing can be clicked.
+  const warm = async () => {
+    if (!dialog || !dialog.hidden) return;
+    await Promise.all([...dialog.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+    await (await scene)?.prewarm();
+    if (!dialog.hidden) return;   // opened meanwhile: it's warm enough
+    dialog.setAttribute('data-warming', '');
+    dialog.hidden = false;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
+    if (dialog.hasAttribute('data-warming')) { dialog.hidden = true; dialog.removeAttribute('data-warming'); }
+  };
+  const afterLoad = (fn: () => void) => (document.readyState === 'complete' ? fn() : addEventListener('load', fn, { once: true }));
+  afterLoad(() => idle(mount));
+  // After the work strip has slid in (work:entered), so none of this competes with it.
+  let warmed = false;
+  const warmSoon = () => { if (warmed) return; warmed = true; setTimeout(() => idle(() => { warm(); }), 1500); };
+  addEventListener('work:entered', warmSoon, { once: true });
+  afterLoad(() => setTimeout(warmSoon, 5000));
+  // Opening interrupts a warm-up still in progress.
+  document.querySelector('.site-header .who')?.addEventListener('pointerdown', () => { if (dialog?.hasAttribute('data-warming')) { dialog.removeAttribute('data-warming'); dialog.hidden = true; } }, true);
 </script>
 
 <style>
@@ -116,6 +142,7 @@ const jobs = [
     opacity: 0;   /* fades to --scrim-grain with the scrim (script) */
   }
   .about-scrim[hidden], .about-grain[hidden], .about[hidden] { display: none; }
+  .about[data-warming] { visibility: hidden; pointer-events: none; }   /* laid out once ahead, unseen (script) */
 
   .about {
     position: fixed; inset: 0; z-index: 61;

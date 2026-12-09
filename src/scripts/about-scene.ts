@@ -568,4 +568,18 @@ export function mountAboutScene(canvas: HTMLCanvasElement, opts: { active: () =>
   opts.onChange(start);
   document.addEventListener('visibilitychange', start);
   start();
+  // Before the card is first opened, in idle time: fetch and decode the
+  // pictures and draw a frame of each mode off screen, so the sprites, layers
+  // and textures (the cars, clouds, mist) are made then rather than in the
+  // card's first frames, where they made the opening stutter.
+  return {
+    prewarm: () => loadAll().then(async (a) => {
+      await Promise.all([a.day.base, a.day.off, a.day.sky, a.night.base, a.night.off, a.night.sky, a.haze].map((i) => i.decode().catch(() => {})));
+      const off = layer(S, S).getContext('2d')!;
+      const t = performance.now() / 1000 - t0;
+      await new Promise<void>((r) => idle(() => { draw(off, a.day, a.haze, false, t); r(); }));
+      await new Promise<void>((r) => idle(() => { draw(off, a.night, a.haze, true, t); r(); }));
+    }).catch(() => {}),
+  };
 }
+const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(() => f(), { timeout: 1000 }) : setTimeout(f, 50));

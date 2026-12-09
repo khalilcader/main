@@ -163,6 +163,7 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
     const flipped = avatar!.matches(':hover') || who!.matches(':focus-visible') || avatar!.classList.contains('peek');
     card!.dataset.small = flipped ? 'book' : 'photo';
     if (state === 'closed') {
+      dialog!.removeAttribute('data-warming');   // (a warm-up still running: AboutCard.astro)
       dialog!.hidden = false; scrim!.hidden = false; grain!.hidden = false;
       // The card takes its place. Hidden by opacity, not visibility: its faces
       // swap visibility on a delay (the flip, SiteHeader.astro), so shown again

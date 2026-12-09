@@ -149,7 +149,7 @@ export function mountTreeShadow(canvas: HTMLCanvasElement) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time = 20, last = performance.now(), raf = 0, running = false, visible = false;
   function draw() {
-    if (!ready) return;
+    if (!ready || !canvas.offsetWidth) return;
     resize();
     gl!.uniform1f(U.uTime, time);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
@@ -169,7 +169,9 @@ export function mountTreeShadow(canvas: HTMLCanvasElement) {
 
   applyColors();
   draw();
-  new ResizeObserver(() => { if (!running) draw(); }).observe(canvas);
+  // (Not while hidden: drawn at 0 size, it threw away its buffer and the card's
+  // first open had to make it again.)
+  new ResizeObserver(() => { if (!running && canvas.offsetWidth) draw(); }).observe(canvas);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; setRunning(visible && !still); }).observe(canvas);
   new MutationObserver(applyColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyColors);
