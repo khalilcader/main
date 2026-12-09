@@ -10,12 +10,14 @@ cover:
   video:
     webm: images/work/model-picker-2.webm
     mp4: images/work/model-picker-2.mp4
-    poster: images/work/model-picker-2.jpg
+    poster: images/work/model-picker-2b.jpg
     dark:   # the same film in dark mode, shown when the site is dark
       webm: images/work/model-picker-2-dark.webm
       mp4: images/work/model-picker-2-dark.mp4
-      poster: images/work/model-picker-2-dark.jpg
-    start: 22.5   # thumbnail: the model sheet, Opus 5.5 checked and Ultracode on
+      poster: images/work/model-picker-2b-dark.jpg
+    # Thumbnail: the phone with purple at its sides and below (5 s), the model
+    # sheet's effort slider open on Extra (13.5 s, in close) scaled into it.
+    start: 5
     rest: [0.5, 0.5, 1]   # the whole film
     device: full   # a finished film (phone, background, camera and touches all in it), edge to edge
 ---
