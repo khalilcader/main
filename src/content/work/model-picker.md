@@ -3,7 +3,7 @@ title: Model Picker
 summary: Placeholder summary. Replace with a one-line description of the project.
 role: Product designer
 year: "2026"
-order: 14
+order: 15
 cover:
   aspect: 0.684   # 422 × 617, like the other phone covers
   alt: Claude on iPhone, opening the model picker from the composer, switching between models, dragging the effort slider from High to Max and back, then turning on Ultracode
