@@ -4,7 +4,6 @@ summary: Placeholder summary. Replace with a one-line description of the project
 role: Product designer
 year: "2026"
 order: 15
-hidden: true   # shelved for now; delete this line to bring it back
 cover:
   aspect: 0.684   # 422 × 617, like the other phone covers
   alt: Claude on iPhone, opening the model picker from the composer, switching between models, choosing an effort from Low to Max, then changing models and effort from the inline picker above the keyboard
