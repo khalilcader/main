@@ -16,6 +16,7 @@ interface Props {
   finish?: string;   // iphone-3d: the phone's finish
   dark?: { webm?: string; mp4: string; poster: string; backdrop?: string };   // the dark-mode take, swapped in when the site is dark
   backdrop?: string;   // full device: the film's background extended past its edges
+  lazy?: boolean;   // its stills parked until it nears the screen (revealCovers, Base.astro)
 }
 const DEVICES = {
   // r: tighter than the frame's inner curve, so the screen reaches under its
@@ -44,7 +45,7 @@ const DEVICES = {
   // The phone in 3D (phone-3d.ts): a canvas filling the cover, the video hidden under it.
   'iphone-3d': { src: '', w: 1440, h: 1800, x0: 0, y0: 0, x1: 1440, y1: 1800, r: 0 },
 };
-const { webm, mp4, poster, start = 0, camera, device = 'iphone', rest, dark, backdrop, finish } = Astro.props;
+const { webm, mp4, poster, start = 0, camera, device = 'iphone', rest, dark, backdrop, finish, lazy = false } = Astro.props;
 const d = DEVICES[device];
 // Phones get each still at the size they show it (a "-m" copy, ~1/2.5 of the
 // pixels a side): full size, the covers' decoded images came to ~360 MB, past
@@ -69,6 +70,10 @@ const webp = (u?: string) => {
 };
 const posterF = webp(poster)!, darkPosterF = webp(dark?.poster);
 const frame = `${import.meta.env.BASE_URL}images/${d.src}`;
+// A cover far down the list keeps its stills' URLs in data-lazy-style until it
+// nears the screen (revealCovers, Base.astro): the page downloaded every
+// cover's still up front, ~3 MB on desktop, before most could be seen.
+const stills = (vars: string) => (lazy ? { 'data-lazy-style': vars } : { style: vars });
 const pct = (v: number, of: number) => `${(v / of * 100).toFixed(4)}%`;
 const shape = [
   `--device-ar: ${d.w} / ${d.h}`,
@@ -86,17 +91,21 @@ const restStyle = rest && !three ? (() => {
 })() : '';
 ---
 <div class="glass-frame" data-device={device} data-dark={dark ? '' : undefined} style={shape + restStyle} data-camera={!three && camera ? JSON.stringify(camera) : undefined} data-rest={!three && rest ? JSON.stringify(rest) : undefined} data-camera3d={three && camera ? JSON.stringify(camera) : undefined} data-rest3d={three && rest ? JSON.stringify(rest) : undefined} data-finish={three ? finish : undefined}>
-  {backdrop && <div class="extend" aria-hidden="true" style={dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}"); --extend-light-m: url("${backdropM}"); --extend-dark-m: url("${darkBackdropM}")` : `--extend-full: url("${backdrop}"); --extend-full-m: url("${backdropM}")`}></div>}
-  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} style={dark ? `--poster-light: url("${posterF}"); --poster-dark: url("${darkPosterF}"); --poster-light-m: url("${posterM}"); --poster-dark-m: url("${darkPosterM}")` : `--poster-full: url("${posterF}"); --poster-m: url("${posterM}")`}>
+  {backdrop && <div class="extend" aria-hidden="true" {...stills(dark?.backdrop ? `--extend-light: url("${backdrop}"); --extend-dark: url("${dark.backdrop}"); --extend-light-m: url("${backdropM}"); --extend-dark-m: url("${darkBackdropM}")` : `--extend-full: url("${backdrop}"); --extend-full-m: url("${backdropM}")`)}></div>}
+  <div class="screen" data-smooth={device === 'desktop' || device === 'desktop-wide' || device === 'desktop-mac' || device === 'desktop-app' || device === 'film' ? 'clip' : undefined} {...stills(dark ? `--poster-light: url("${posterF}"); --poster-dark: url("${darkPosterF}"); --poster-light-m: url("${posterM}"); --poster-dark-m: url("${darkPosterM}")` : `--poster-full: url("${posterF}"); --poster-m: url("${posterM}")`)}>
     <!-- Shows its poster (the `start` frame) until the cover is hovered or opened
          (work-strip.ts); preload none, so a dozen idle covers don't each hold a
          video decoder and its frames in GPU memory. -->
-    <video poster={posterM} muted loop playsinline preload="none" data-start={start} data-poster-full={posterF} data-light-poster={dark && posterF} data-dark-poster={darkPosterF} data-light-poster-m={dark && posterM} data-dark-poster-m={dark && darkPosterM}>
+    <!-- No poster in the markup: the browser would fetch it as it parsed, before
+         the script below picks the copy for this screen (small on phones, full
+         elsewhere), and desktop downloaded every small copy for nothing. Until
+         the script sets it, the .screen's own background shows the same still. -->
+    <video muted loop playsinline preload="none" data-start={start} data-poster-m={posterM} data-poster-full={posterF} data-light-poster={dark && posterF} data-dark-poster={darkPosterF} data-light-poster-m={dark && posterM} data-dark-poster-m={dark && darkPosterM}>
       {webm && <source src={webm} type="video/webm" data-light-src={dark && webm} data-dark-src={dark?.webm} />}
       <source src={mp4} type="video/mp4" data-light-src={dark && mp4} data-dark-src={dark?.mp4} />
     </video>
   </div>
-  {three && still3d && <img class="phone-3d phone-3d-still" data-baked src={still3d} alt="" aria-hidden="true" decoding="async" />}
+  {three && still3d && <img class="phone-3d phone-3d-still" data-baked src={lazy ? undefined : still3d} data-lazy-src={lazy ? still3d : undefined} alt="" aria-hidden="true" decoding="async" />}
   {three && <canvas class="phone-3d" aria-hidden="true"></canvas>}
   {d.src && <img class="device" src={frame} alt="" width={d.w} height={d.h} draggable="false" />}
   <!-- Desktop: the window's outer border, the same smoothed outer border as the controls. -->
@@ -257,17 +266,27 @@ const restStyle = rest && !three ? (() => {
   const root = document.documentElement;
   // Phones: each video's poster is the small copy too (it's what the 3D phone draws at rest).
   const phone = root.classList.contains('mobile');
-  // (The markup names the small copy, so a phone never fetches the full one;
-  // anything bigger gets the full still straight away.)
-  if (!phone) for (const v of document.querySelectorAll<HTMLVideoElement>('.glass-frame:not([data-dark]) video[data-poster-full]')) v.poster = v.dataset.posterFull!;
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => (root.dataset.scheme ? root.dataset.scheme === 'dark' : darkQuery.matches);
+  // Each video's poster: this scheme's take, the small copy on phones (a phone
+  // never fetches the full one; anything bigger never the small one). Not
+  // while its stills are parked (revealCovers): it's set when they arrive.
+  const setPosters = () => {
+    const scheme = isDark() ? 'dark' : 'light';
+    for (const v of document.querySelectorAll<HTMLVideoElement>('.glass-frame video[data-poster-full]')) {
+      if (v.closest('[data-lazy-style]')) continue;
+      const d = v.dataset, u = v.closest('.glass-frame[data-dark]')
+        ? (phone && d[`${scheme}PosterM`]) || d[`${scheme}Poster`]
+        : (phone && d.posterM) || d.posterFull;
+      if (u && v.getAttribute('poster') !== u) v.poster = u;
+    }
+  };
+  addEventListener('covers:revealed', setPosters);
   const applyScheme = () => {
     const scheme = isDark() ? 'dark' : 'light';
     for (const video of document.querySelectorAll<HTMLVideoElement>('.glass-frame[data-dark] video')) {
       if (video.dataset.scheme === scheme) continue;
       video.dataset.scheme = scheme;
-      video.poster = (phone && video.dataset[`${scheme}PosterM`]) || video.dataset[`${scheme}Poster`] || video.poster;
       // Never played: its file is parked in data-src, as for a stopped cover,
       // and loaded when it first plays (work-strip.ts). Calling load() here
       // started a download of every dark-take film on each visit.
@@ -288,7 +307,8 @@ const restStyle = rest && !three ? (() => {
       } else video.load();
     }
   };
-  applyScheme();
-  new MutationObserver(applyScheme).observe(root, { attributes: true, attributeFilter: ['data-scheme'] });
-  darkQuery.addEventListener('change', applyScheme);
+  const onScheme = () => { applyScheme(); setPosters(); };
+  onScheme();
+  new MutationObserver(onScheme).observe(root, { attributes: true, attributeFilter: ['data-scheme'] });
+  darkQuery.addEventListener('change', onScheme);
 </script>

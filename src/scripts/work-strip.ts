@@ -1606,6 +1606,14 @@ function init(stage: HTMLElement) {
     c.hold = { ...r, x: r.x + spread }; c.delay = Infinity;
     c.el.style.opacity = '0';
   }
+  // Stills (GlassFrame.astro parks them past the first few): the covers on
+  // screen and just past it now; every other one once these are in, or as
+  // soon as the visitor moves the row, opens the grid or presses a key.
+  const reveal = (window as unknown as { revealCovers?: (els?: Element[]) => void }).revealCovers;
+  reveal?.(cards.filter((c) => c.row.x < vw * 1.6).map((c) => c.el));
+  const revealAll = () => { reveal?.(); for (const e of ['wheel', 'pointerdown', 'keydown']) removeEventListener(e, revealAll, true); };
+  for (const e of ['wheel', 'pointerdown', 'keydown']) addEventListener(e, revealAll, { capture: true, passive: true });
+  addEventListener('work:entered', revealAll, { once: true });
   const urls = new Set<string>();
   for (const c of cards.filter((c) => c.row.x < vw)) {
     c.el.querySelectorAll<HTMLElement>('.screen, .extend').forEach((el) => {

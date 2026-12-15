@@ -36,7 +36,7 @@ const base = import.meta.env.BASE_URL;
            one cross-fades in. -->
       <span class="shadow rest" aria-hidden="true"></span>
       <span class="shadow lift" aria-hidden="true"></span>
-      <Cover cover={item.data.cover} />
+      <Cover cover={item.data.cover} lazy={i >= 6} />
       <span class="label" aria-hidden="true" data-smooth="surface"><span class="label-text">{item.data.title}<span class="label-year">{item.data.year}</span></span></span>
       <div class="veil"></div>
     </button>
@@ -66,6 +66,18 @@ const base = import.meta.env.BASE_URL;
     var go = function () { root.classList.remove('covers-wait'); };
     var waits = [], urls = {};
     var near = innerHeight * 1.1;
+    // Stills: those within two screens now, the rest a screen and a half
+    // before they scroll in (GlassFrame.astro, revealCovers).
+    var later = [];
+    st.querySelectorAll('.card').forEach(function (card) {
+      if (card.getBoundingClientRect().top < innerHeight * 2) window.revealCovers([card]); else later.push(card);
+    });
+    if (later.length && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); window.revealCovers([e.target]); } });
+      }, { rootMargin: '150% 0px' });
+      later.forEach(function (c) { io.observe(c); });
+    } else window.revealCovers();
     st.querySelectorAll('.card').forEach(function (card) {
       if (card.getBoundingClientRect().top > near) return;
       card.querySelectorAll('.screen, .extend').forEach(function (el) {

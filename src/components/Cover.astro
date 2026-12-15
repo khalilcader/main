@@ -5,15 +5,21 @@ import type { CollectionEntry } from 'astro:content';
 
 interface Props {
   cover: CollectionEntry<'work'>['data']['cover'];
+  lazy?: boolean;   // see GlassFrame.astro
 }
-const { cover } = Astro.props;
+const { cover, lazy } = Astro.props;
 const url = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 // Before the shader draws (and without WebGL): the palette's own colours, so a
 // cover doesn't open in the default peach and then change colour.
 const tokens = cover.palette && cover.palette !== 'warm' ? `gradient-${cover.palette}` : 'gradient';
 const fallback = `--fallback-base: var(--color-${tokens}-base); --fallback-light: var(--color-${tokens}-light)`;
-// The ambient glow is blurred 40px: its small copy is plenty, everywhere.
-const ambient = (u: string) => { const m = u.replace(/\.(jpe?g|png|webp)$/, '-m.jpg'); return fs.existsSync('public/' + m.slice(import.meta.env.BASE_URL.length)) ? m : u; };
+// The ambient glow is blurred 40px: a 120px copy (-a.webp, webp-stills.py) looks
+// the same and is ~3 KB; else the phones' small copy; else the poster itself.
+const ambient = (u: string) => {
+  const has = (f: string) => fs.existsSync('public/' + f.slice(import.meta.env.BASE_URL.length));
+  const a = u.replace(/\.(jpe?g|png|webp)$/, '-a.webp'), m = u.replace(/\.(jpe?g|png|webp)$/, '-m.jpg');
+  return has(a) ? a : has(m) ? m : u;
+};
 ---
 <div class:list={['cover', { media: cover.video }]}>
   <!-- Media sits in its own layer so the row's edge blur can soften it while
@@ -34,6 +40,7 @@ const ambient = (u: string) => { const m = u.replace(/\.(jpe?g|png|webp)$/, '-m.
           device={cover.video.device}
           rest={cover.video.rest}
           finish={cover.video.finish}
+          lazy={lazy}
         />
       </>
     )}
