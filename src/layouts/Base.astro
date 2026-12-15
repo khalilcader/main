@@ -56,7 +56,12 @@ const build = __BUILD_ID__;
         var any = false;
         (els || [document]).forEach(function (root) {
           root.querySelectorAll('[data-lazy-style]').forEach(function (el) {
-            el.setAttribute('style', el.dataset.lazyStyle); el.removeAttribute('data-lazy-style'); any = true;
+            // Each variable added to what's there: smooth-corners.ts may already
+            // have set the window's clip-path inline (replacing the attribute lost it).
+            el.dataset.lazyStyle.split(/;\s*(?=--)/).forEach(function (d) {
+              var i = d.indexOf(':'); if (i > 0) el.style.setProperty(d.slice(0, i).trim(), d.slice(i + 1).trim());
+            });
+            el.removeAttribute('data-lazy-style'); any = true;
           });
           root.querySelectorAll('img[data-lazy-src]').forEach(function (im) { im.src = im.dataset.lazySrc; im.removeAttribute('data-lazy-src'); any = true; });
         });
