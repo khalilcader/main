@@ -50,6 +50,18 @@ const build = __BUILD_ID__;
       // an iPhone isn't Safari by name, and got the heavy one (live shaders, live blurs).
       if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios', 'safari');
       phone.addEventListener('change', () => location.reload());
+      // Covers far down the list park their stills' URLs (GlassFrame.astro,
+      // data-lazy-style); this puts them in place, for the given cards or all.
+      window.revealCovers = function (els) {
+        var any = false;
+        (els || [document]).forEach(function (root) {
+          root.querySelectorAll('[data-lazy-style]').forEach(function (el) {
+            el.setAttribute('style', el.dataset.lazyStyle); el.removeAttribute('data-lazy-style'); any = true;
+          });
+          root.querySelectorAll('img[data-lazy-src]').forEach(function (im) { im.src = im.dataset.lazySrc; im.removeAttribute('data-lazy-src'); any = true; });
+        });
+        if (any) dispatchEvent(new Event('covers:revealed'));
+      };
       try {
         // No theme switcher on phones: they follow the system.
         const t = phone.matches ? null : localStorage.getItem('theme');
