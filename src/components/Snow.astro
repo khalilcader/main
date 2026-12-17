@@ -1,7 +1,7 @@
 ---
 // The holiday snowfall (scripts/snow.ts): flakes drift down the top of the
-// page and settle on the covers' top edges; the snow can be brushed off,
-// packed into snowballs and thrown. Dec 12 to Jan 2 by the visitor's date (it
+// page and settle on the covers' top edges, where they can be wiped off; the
+// row's motion blows and slides the snow, and icicles grow that snap off. Dec 12 to Jan 2 by the visitor's date (it
 // switches itself off, no deploy). ?snow=1 shows it out of season, ?snow=0 hides it.
 ---
 <canvas class="snow" aria-hidden="true" hidden></canvas>
@@ -18,9 +18,6 @@
   .snow.on { opacity: 1; }
   /* Phones: the top of the page only, scrolling away with it. */
   :global(html.mobile) .snow { position: absolute; height: var(--snow-height); }
-  /* Over snow: it can be picked up. */
-  :global(html.snow-grab) :global(*) { cursor: grab !important; }
-  :global(html.snow-grabbing) :global(*) { cursor: grabbing !important; }
 </style>
 
 <script>
