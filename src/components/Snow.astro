@@ -1,0 +1,27 @@
+---
+// A light snowfall across the top of the page over the holidays (Dec 12 to
+// Jan 2, by the visitor's own date: it switches itself off, no deploy). It
+// sits behind the header and the covers and fades out above them, so it
+// never covers the work. ?snow=1 shows it out of season, ?snow=0 hides it.
+---
+<canvas class="snow" aria-hidden="true" hidden></canvas>
+
+<style>
+  .snow {
+    position: fixed; left: 0; top: 0; z-index: 0;
+    width: 100%; height: var(--snow-height);
+    pointer-events: none;
+    /* Thins out toward the covers and is gone before them. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
+    opacity: 0; transition: opacity 2.5s ease-out;
+  }
+  .snow.on { opacity: 1; }
+  /* Phones: it scrolls away with the top of the page. */
+  :global(html.mobile) .snow { position: absolute; }
+</style>
+
+<script>
+  import { mountSnow } from '../scripts/snow';
+  mountSnow(document.querySelector<HTMLCanvasElement>('canvas.snow'));
+</script>
