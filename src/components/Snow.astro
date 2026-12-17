@@ -1,24 +1,26 @@
 ---
-// A light snowfall across the top of the page over the holidays (Dec 12 to
-// Jan 2, by the visitor's own date: it switches itself off, no deploy). It
-// sits behind the header and the covers and fades out above them, so it
-// never covers the work. ?snow=1 shows it out of season, ?snow=0 hides it.
+// The holiday snowfall (scripts/snow.ts): flakes drift down the top of the
+// page and settle on the covers' top edges; the snow can be brushed off,
+// packed into snowballs and thrown. Dec 12 to Jan 2 by the visitor's date (it
+// switches itself off, no deploy). ?snow=1 shows it out of season, ?snow=0 hides it.
 ---
 <canvas class="snow" aria-hidden="true" hidden></canvas>
 
 <style>
+  /* Over the covers (the caps sit on their edges), under the header, the
+     grid's top bar and the row's edge fades (25), and under an open cover. */
   .snow {
-    position: fixed; left: 0; top: 0; z-index: 0;
-    width: 100%; height: var(--snow-height);
+    position: fixed; left: 0; top: 0; z-index: 24;
+    width: 100%; height: 100%;
     pointer-events: none;
-    /* Thins out toward the covers and is gone before them. */
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
     opacity: 0; transition: opacity 2.5s ease-out;
   }
   .snow.on { opacity: 1; }
-  /* Phones: it scrolls away with the top of the page. */
-  :global(html.mobile) .snow { position: absolute; }
+  /* Phones: the top of the page only, scrolling away with it. */
+  :global(html.mobile) .snow { position: absolute; height: var(--snow-height); }
+  /* Over snow: it can be picked up. */
+  :global(html.snow-grab) :global(*) { cursor: grab !important; }
+  :global(html.snow-grabbing) :global(*) { cursor: grabbing !important; }
 </style>
 
 <script>

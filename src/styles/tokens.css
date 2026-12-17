@@ -8,7 +8,10 @@
   /* Color */
   --color-bg: #f5f5f5;
   --color-snow: #a9b8cc;                   /* the holiday snowfall (Snow.astro): a cool grey-blue, white wouldn't show on the light page */
-  --snow-height: 230px;                   /* the band it falls through: gone before the covers start */
+  --color-snow-cap: #ffffff;              /* settled snow and snowballs */
+  --color-snow-shade: #dde6f1;            /* their shaded underside */
+  --color-snow-edge: rgba(84, 104, 134, 0.28);   /* a fine edge so white snow reads on the light page */
+  --color-snow-shadow: rgba(30, 50, 80, 0.16);
   --color-fg: #000000;
   --color-focus: #2f5bd8;
   --color-cover-bg: #ffffff;
@@ -333,7 +336,7 @@
     --mobile-in-stagger: 60ms;
     --mobile-in-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --text-name-size: 16px;                 /* phones: the name beside the avatar stays as it was */
-    --snow-height: 150px;                   /* phones: the first cover starts at 120 */
+    --snow-height: 280px;                   /* phones: the snow at the top of the page, down past the first covers' tops */
     --text-name-gap: 0px;                   /* phones: name and role sit tight together */
     --label-below-size: 15px;               /* phones: card titles, and the year under them (nothing under 13) */
     --label-year-size: 13px;
@@ -356,6 +359,9 @@
   :root:not([data-scheme="light"]) {
     --color-bg: #121211;
     --color-snow: #ffffff;
+    --color-snow-shade: #c9d3e0;
+    --color-snow-edge: rgba(255, 255, 255, 0.25);
+    --color-snow-shadow: rgba(0, 0, 0, 0.35);
     --color-fg: #ecece8;
     --color-focus: #8fa9ff;
     --color-cover-bg: #1c1c1e;
@@ -492,6 +498,9 @@
 :root[data-scheme="dark"] {
   --color-bg: #121211;
   --color-snow: #ffffff;
+  --color-snow-shade: #c9d3e0;
+  --color-snow-edge: rgba(255, 255, 255, 0.25);
+  --color-snow-shadow: rgba(0, 0, 0, 0.35);
   --color-fg: #ecece8;
   --color-focus: #8fa9ff;
   --color-cover-bg: #1c1c1e;
