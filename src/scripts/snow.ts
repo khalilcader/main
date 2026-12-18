@@ -421,6 +421,19 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
     ctx.globalAlpha = 1;
   };
 
+  // The row moves its covers in its own animation frame, which can run after
+  // this one: redraw then, on where they are now, or the snow trails a frame behind.
+  const follow = () => {
+    if (!raf) return;
+    const o = canvas.getBoundingClientRect(); origin = { x: o.left, y: o.top };
+    for (const c of caps) {
+      if (!c.rect) continue;
+      const r = c.el.getBoundingClientRect();
+      c.rect.left = r.left - o.left; c.rect.top = r.top - o.top; c.rect.width = r.width; c.rect.height = r.height;
+    }
+    draw();
+  };
+  addEventListener('work:frame', follow);
   let lastT = 0, raf = 0;
   const frame = (t: number) => {
     const dt = Math.min(0.05, lastT ? (t - lastT) / 1000 : 0); lastT = t;

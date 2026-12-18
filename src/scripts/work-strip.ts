@@ -1574,6 +1574,7 @@ function init(stage: HTMLElement) {
     }
     slideEdges(eL, eR);
     syncVideos();
+    dispatchEvent(new Event('work:frame'));   // the covers have moved: the holiday snow redraws on them (snow.ts)
     // A few calm frames in a row, and it sleeps until the next input.
     calm = atRest(now) ? calm + 1 : 0;
     if (calm > 30) { rerasterAtRest(); running = false; return; }
