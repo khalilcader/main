@@ -17,15 +17,16 @@ const G = 1500;           // gravity for falling snow and ice, px/s²
 const GRIP = 900;         // px/s²: the most friction can speed up or slow down the settled snow
 const ICE_DELAY = 8;      // s after the snow starts before icicles begin to form
 
-interface Flake { x: number; y: number; r: number; v: number; a: number; sway: number; phase: number }
+interface Flake { x: number; y: number; r: number; z: number; v: number; a: number; sway: number; phase: number; f: number }
 interface Bit { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; ice?: boolean }
 interface Rect { left: number; top: number; width: number; height: number; rad: number }
-interface Icicle { u: number; len: number; max: number; rate: number; w: number; bend: number; drip: number }
+interface Icicle { u: number; len: number; max: number; rate: number; w: number; bend: number; seed: number; bead: number }
 interface Cap {
-  el: HTMLElement; h: Float32Array; lump: Float32Array; rect: Rect | null; prevLeft: number | null;
-  vx: number; pvx: number; sv: number; ice: Icicle[] | null;   // sv: the settled snow's own velocity
+  el: HTMLElement; h: Float32Array; lump: Float32Array; grain: Float32Array; glints: { u: number; ph: number; sp: number }[];
+  rect: Rect | null; prevLeft: number | null;
+  vx: number; pvx: number; sv: number; ice: Icicle[] | null; rad?: number;   // sv: the settled snow's own velocity
 }
-interface Shard { x: number; y: number; vx: number; vy: number; len: number; w: number; bend: number; rot: number; vr: number; floor: number }
+interface Shard { x: number; y: number; vx: number; vy: number; len: number; seed: number; bend: number; rot: number; vr: number; floor: number }
 
 export function mountSnow(canvas: HTMLCanvasElement | null) {
   if (!canvas) return;
@@ -56,18 +57,25 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
 
   // ---- Covers and their caps --------------------------------------------
   const caps: Cap[] = [...document.querySelectorAll<HTMLElement>('.card .cover')].map((el) => {
-    const h = new Float32Array(N), lump = new Float32Array(N);
-    for (let i = 0; i < N; i++) { h[i] = 2 + Math.random() * 1.2; lump[i] = Math.random(); }   // a dusting already there
+    const h = new Float32Array(N), lump = new Float32Array(N), grain = new Float32Array(N);
+    for (let i = 0; i < N; i++) { h[i] = 2 + Math.random() * 1.2; lump[i] = Math.random(); grain[i] = Math.random(); }   // a dusting already there
+    // Its surface: soft drifts, with a finer texture over them.
     for (let k = 0; k < 10; k++) for (let i = 1; i < N - 1; i++) lump[i] = (lump[i - 1] + lump[i] + lump[i + 1]) / 3;
-    return { el, h, lump, rect: null, prevLeft: null, vx: 0, pvx: 0, sv: 0, ice: null };
+    for (let i = 1; i < N - 1; i++) grain[i] = (grain[i - 1] + grain[i] + grain[i + 1]) / 3;
+    const glints = Array.from({ length: 10 }, () => ({ u: 0.06 + Math.random() * 0.88, ph: Math.random() * 6.3, sp: 0.6 + Math.random() * 1.4 }));
+    return { el, h, lump, grain, glints, rect: null, prevLeft: null, vx: 0, pvx: 0, sv: 0, ice: null };
   });
   let origin = { x: 0, y: 0 };
   const measure = (dt: number) => {
     const o = canvas.getBoundingClientRect(); origin = { x: o.left, y: o.top };
+    // Phones: the snow is the top of the page, so only the first row of covers gets it.
+    let firstTop = Infinity;
+    if (phone) for (const c of caps) firstTop = Math.min(firstTop, c.el.getBoundingClientRect().top);
     for (const c of caps) {
       const r = c.el.getBoundingClientRect();
-      if (r.width < 20 || r.bottom < o.top - 50 || r.top > o.bottom + 50 || r.right < -50 || r.left > innerWidth + 50 || getComputedStyle(c.el).visibility === 'hidden') { c.rect = null; c.prevLeft = null; c.vx = c.pvx = c.sv = 0; continue; }
-      const rad = Math.min(parseFloat(getComputedStyle(c.el).borderTopLeftRadius) || 0, r.width / 2);
+      if ((phone && r.top > firstTop + 40) || r.width < 20 || r.bottom < o.top - 50 || r.top > o.bottom + 50 || r.right < -50 || r.left > innerWidth + 50 || getComputedStyle(c.el).visibility === 'hidden') { c.rect = null; c.prevLeft = null; c.vx = c.pvx = c.sv = 0; continue; }
+      c.rad ??= parseFloat(getComputedStyle(c.el).borderTopLeftRadius) || 0;   // in its own (unscaled) px
+      const rad = Math.min(c.rad * (r.width / (c.el.offsetWidth || r.width)), r.width / 2);
       c.rect = { left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height, rad };
       c.vx = c.prevLeft === null || !dt ? 0 : (r.left - c.prevLeft) / dt * 0.3 + c.vx * 0.7;
       c.prevLeft = r.left;
@@ -83,8 +91,12 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
   };
   const room = (c: Cap, u: number) => {   // snow slides off the curve of a corner
     const { width, rad } = c.rect!;
-    const t = Math.min(1, Math.max(0, (Math.min(u, 1 - u) * width) / Math.max(rad, 1)));
-    return HMAX * (0.1 + 0.9 * t * t);
+    // Snow holds by how level the edge is there: none where the corner turns
+    // steep, a full depth only once it's flat.
+    const d = Math.min(u, 1 - u) * width;
+    if (d >= rad) return HMAX;
+    const k = (rad - Math.max(d, 0)) / Math.max(rad, 1), level = Math.sqrt(Math.max(0, 1 - k * k));   // cos of the edge's slope
+    return HMAX * level ** 3;
   };
   const heightAt = (c: Cap, u: number) => {
     const f = Math.min(N - 1, Math.max(0, u * (N - 1))), i = Math.floor(f), t = f - i;
@@ -114,7 +126,10 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
     }
     return got;
   };
-  const settle = (c: Cap) => {   // no cliffs: snow slumps to a soft slope
+  const tmpS = new Float32Array(N);
+  const settle = (c: Cap) => {   // no cliffs: snow slumps to a soft slope, and rounds off
+    for (let i = 1; i < N - 1; i++) tmpS[i] = c.h[i] + 0.12 * (c.h[i - 1] + c.h[i + 1] - 2 * c.h[i]);
+    for (let i = 1; i < N - 1; i++) c.h[i] = tmpS[i];
     const lim = 0.45 * (c.rect!.width / (N - 1));
     for (let i = 0; i < N - 1; i++) {
       const d = c.h[i] - c.h[i + 1];
@@ -146,11 +161,17 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
         gap = t.top - origin.y - (r.top + r.height);
       }
     }
-    for (let x = r.rad + 4 + Math.random() * 10; x < r.width - r.rad - 4; x += 9 + Math.random() * 28) {
-      const u = x / r.width, overText = u > l0 - 0.03 && u < l1 + 0.03;
-      const long = ICE_MAX * (0.25 + Math.random() ** 1.6 * 0.75);
-      const max = overText ? Math.min(long, Math.max(3, gap + 2)) : long;
-      list.push({ u, len: 0, max, rate: max / (25 + Math.random() * 45), w: (phone ? 2 : 3) + Math.random() * (phone ? 2 : 3.5), bend: (Math.random() - 0.5) * 1.6, drip: 3 + Math.random() * 8 });
+    // They come in clusters (where the meltwater happens to run): a slow,
+    // uneven envelope along the edge, with most of them stubby and a few long.
+    const ph = [Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3];
+    const env = (u: number) => Math.max(0, (Math.sin(u * 7 + ph[0]) + Math.sin(u * 13.7 + ph[1]) * 0.6 + Math.sin(u * 29 + ph[2]) * 0.35 + 0.5) / 2.45);
+    for (let x = r.rad + 3 + Math.random() * 6; x < r.width - r.rad - 3; x += 3.5 + Math.random() * 7) {
+      const u = x / r.width, e = env(u);
+      if (Math.random() > 0.2 + e * 0.8) continue;
+      const overText = u > l0 - 0.03 && u < l1 + 0.03;
+      const long = ICE_MAX * (0.1 + 0.9 * e ** 1.2 * (0.25 + Math.random() ** 1.8 * 0.75));
+      const max = overText ? Math.min(long, Math.max(2, gap + 2)) : long;
+      list.push({ u, len: 0, max, rate: max / (25 + Math.random() * 45), w: 0, bend: (Math.random() - 0.5) * 1.4, seed: Math.random() * 100, bead: Math.random() });
     }
     c.ice = list;
   };
@@ -168,10 +189,34 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
     for (const c of caps) if (c.rect && c.rect.top > 40) top = Math.min(top, c.rect.top);
     return Math.min(H, Number.isFinite(top) ? top + 30 : 240);
   };
+  // Depth z: most flakes are far off (small, slow, faint), a few drift past
+  // close (big and out of focus). Only the ones at about the covers' depth land.
   const flake = (y?: number): Flake => {
-    const r = 0.8 + Math.random() ** 2 * 2.2;
-    return { x: Math.random() * W, y: y ?? Math.random() * band(), r, v: 12 + r * 9 + Math.random() * 6, a: 0.35 + Math.random() * 0.5, sway: 6 + Math.random() * 14, phase: Math.random() * Math.PI * 2 };
+    const z = Math.random() ** 1.6, near = z > 0.94;
+    const r = near ? 3 + Math.random() * 3 : 0.5 + z * 2.3;
+    return { x: Math.random() * W, y: y ?? Math.random() * band(), r, z, v: 8 + z * 32 + Math.random() * 5, a: near ? 0.28 : 0.25 + z * 0.65, sway: 3 + z * 14 + Math.random() * 6, phase: Math.random() * Math.PI * 2, f: 0.5 + Math.random() * 0.7 };
   };
+  const sway = (f: Flake) => Math.sin(f.phase) * f.sway + Math.sin(f.phase * 2.3 + f.z * 9) * f.sway * 0.3;   // a flutter on the drift
+  const lands = (f: Flake) => f.z > 0.3 && f.z <= 0.94;
+  // Soft round sprites, tinted with the snow's colour: an in-focus flake and an out-of-focus one.
+  const sprite = (soft: boolean) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const g = cv.getContext('2d')!, gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(soft ? 0.2 : 0.45, 'rgba(255,255,255,' + (soft ? 0.75 : 0.95) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    return cv;
+  };
+  const sprites = { sharp: sprite(false), soft: sprite(true), puff: sprite(false) };
+  const tint = () => {
+    for (const [k, c] of [['sharp', col.flake], ['soft', col.flake], ['puff', col.cap]] as const) {
+      const fresh = sprite(k === 'soft'), g = fresh.getContext('2d')!;
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = c; g.fillRect(0, 0, 32, 32);
+      sprites[k] = fresh;
+    }
+  };
+  tint();
+  new MutationObserver(tint).observe(root, { attributes: true, attributeFilter: ['data-scheme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
   const size = () => {
     dpr = Math.min(devicePixelRatio || 1, 2);
     W = canvas.clientWidth; H = canvas.clientHeight;
@@ -190,7 +235,7 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
   const snap = (c: Cap, ic: Icicle, vx = 0, vy = 0) => {
     if (ic.len < 2.5) return;
     const x = c.rect!.left + ic.u * c.rect!.width, y = bottomOf(c);
-    shards.push({ x, y, vx: c.vx + vx * 0.25, vy: Math.max(0, vy * 0.15), len: ic.len, w: ic.w, bend: ic.bend, rot: 0, vr: (Math.random() - 0.5) * 3 + vx * 0.004, floor: y + (phone ? 14 + Math.random() * 16 : 45 + Math.random() * 70) });
+    shards.push({ x, y, vx: c.vx + vx * 0.25, vy: Math.max(0, vy * 0.15), len: ic.len, seed: ic.seed, bend: ic.bend, rot: 0, vr: (Math.random() - 0.5) * 3 + vx * 0.004, floor: y + (phone ? 14 + Math.random() * 16 : 45 + Math.random() * 70) });
     spray(x, y + 1, 3, c.vx, -40, 60, 0.3, true);
     ic.len *= 0.12;
     ic.rate *= 0.8;   // a little slower to come back each time
@@ -233,7 +278,7 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
       for (let k = 0; k <= steps; k++) {
         const t = k / Math.max(1, steps), x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
         if (y < y0 - 3) continue;
-        for (const ic of c.ice) if (ic.len > 2.5 && y < y0 + ic.len + 3 && Math.abs(x - (left + ic.u * width)) < ic.w / 2 + 3) snap(c, ic, vx, vy);
+        for (const ic of c.ice) if (ic.len > 2.5 && y < y0 + ic.len + 3 && Math.abs(x - (left + ic.u * width)) < 4) snap(c, ic, vx, vy);
       }
     }
   };
@@ -247,7 +292,11 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
     const c = capAt(p.x, p.y, 8);
     if (c && speed > 40) {
       const got = take(c, p.x, phone ? 14 : 16, Math.min(0.9, 0.12 + speed / 1600));
-      if (got > 1) spray(p.x, surfY(c, uOf(c, p.x)), Math.min(14, Math.ceil(got / 6)), vx * 0.35, -120 - Math.random() * 120, 120);
+      // Some of it is pushed ahead into a little ridge; the rest puffs off.
+      const ahead = uOf(c, p.x + Math.sign(vx) * (phone ? 20 : 24));
+      const kept = Math.abs(vx) > Math.abs(vy) && ahead > 0.02 && ahead < 0.98 ? got * 0.45 : 0;
+      if (kept) deposit(c, ahead, kept, 5);
+      if (got - kept > 1) spray(p.x, surfY(c, uOf(c, p.x)), Math.min(16, Math.ceil((got - kept) / 4)), vx * 0.3, -90 - Math.random() * 90, 110, 0.7);
     }
   };
   // Mouse: hovering wipes. Touch: a finger dragged through it does; touch events keep coming while
@@ -272,16 +321,16 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
     // Flakes: fall, sway, drift, and settle where they meet a cap.
     for (const f of flakes) {
       const y0 = f.y;
-      f.y += (f.v + lift) * dt; f.phase += dt * 0.8;
-      f.x += wind * dt * (1.3 - f.r * 0.15);
+      f.y += (f.v + lift * (0.4 + f.z)) * dt; f.phase += dt * f.f;
+      f.x += wind * dt * (0.35 + f.z);
       if (f.x < -30) f.x += W + 60; else if (f.x > W + 30) f.x -= W + 60;
-      const x = f.x + Math.sin(f.phase) * f.sway;
+      const x = f.x + sway(f);
       let landed = false;
-      for (const c of caps) {
+      if (lands(f)) for (const c of caps) {
         if (!c.rect) continue;
         const u = uOf(c, x); if (u < 0 || u > 1) continue;
         const s = surfY(c, u);
-        if (y0 <= s && f.y >= s) { deposit(c, u, f.r * f.r * 16, 6); landed = true; break; }
+        if (y0 <= s && f.y >= s) { deposit(c, u, f.r * f.r * 24, 6); landed = true; break; }
       }
       if (landed || f.y > bottom + 60) Object.assign(f, flake(-f.r - Math.random() * 30));
       else if (f.y < -40) Object.assign(f, flake(bottom * Math.random()));
@@ -314,16 +363,19 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
         const feed = Math.min(1, 0.35 + fill);
         for (const ic of c.ice!) {
           if (ic.len < ic.max) ic.len = Math.min(ic.max, ic.len + ic.rate * feed * dt);
-          if (ic.len > 6 && (ic.drip -= dt) <= 0) {
-            ic.drip = 5 + Math.random() * 9;
-            bits.push({ x: c.rect.left + ic.u * c.rect.width + ic.bend, y: bottomOf(c) + ic.len, vx: 0, vy: 30, r: 0.9, life: 0.7, max: 0.7, ice: true });
+          if (ic.len > 7 && (ic.bead += dt * 0.12) >= 1) {
+            ic.bead = 0;
+            bits.push({ x: c.rect.left + ic.u * c.rect.width + ic.bend, y: bottomOf(c) + ic.len + 1, vx: 0, vy: 20, r: 1.1, life: 0.8, max: 0.8, ice: true });
           }
         }
       }
     }
     // Falling snow and drips.
     for (let k = bits.length - 1; k >= 0; k--) {
-      const q = bits[k]; q.vy += G * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
+      const q = bits[k];
+      if (q.ice) q.vy += G * dt;
+      else { q.vy += G * 0.45 * dt; q.vx *= 1 - 2.2 * dt; q.vy *= 1 - 1.2 * dt; }   // powder: the air holds it up
+      q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
       if (q.life <= 0 || q.y > H + 20) bits.splice(k, 1);
     }
     // Snapped icicles: tumble down and shatter.
@@ -339,85 +391,120 @@ export function mountSnow(canvas: HTMLCanvasElement | null) {
   };
 
   const drawCap = (c: Cap) => {
-    const { left, width } = c.rect!;
+    const { left, width, top } = c.rect!;
     const pts: [number, number][] = [];
     let any = false;
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1), h = Math.min(c.h[i], room(c, u));
       if (h > 0.4) any = true;
-      pts.push([left + u * width, edgeY(c, u) - h - (h > 2 ? (c.lump[i] - 0.5) * 2.5 : 0)]);
+      const k = Math.min(1, h / 4);   // a thin dusting lies flat; deeper snow drifts
+      pts.push([left + u * width, edgeY(c, u) - h - k * ((c.lump[i] - 0.5) * 1.6 + (c.grain[i] - 0.5) * 0.5)]);
     }
     if (!any) return;
-    // Soft shadow on the cover just under the snow.
-    ctx.save();
+    // Drawn at half the columns' resolution (the curves keep it smooth): it's cheaper every frame.
+    const surface = () => {
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 2; i < N - 2; i += 2) { const mx = (pts[i][0] + pts[i + 2][0]) / 2, my = (pts[i][1] + pts[i + 2][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
+      ctx.lineTo(pts[N - 1][0], pts[N - 1][1]);
+    };
+    const edge = (dy: number, back = false) => {   // along the cover's top edge
+      for (let k = 0; k <= 40; k++) { const u = (back ? 40 - k : k) / 40; ctx.lineTo(left + u * width, edgeY(c, u) + dy); }
+    };
+    // Where the snow sits, the cover underneath is in its shade (a soft band
+    // just under the edge; gradients, not blur filters, which are costly per frame).
+    const sh = ctx.createLinearGradient(0, top, 0, top + 6);
+    sh.addColorStop(0, col.shadow); sh.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.beginPath();
-    for (let i = 0; i < N; i++) { const u = i / (N - 1); ctx.lineTo(left + u * width, edgeY(c, u) + 1.5); }
-    ctx.strokeStyle = col.shadow; ctx.lineWidth = 3; ctx.filter = 'blur(2px)'; ctx.stroke();
-    ctx.restore();
-    // The cap: its lumpy top, back along the cover's edge.
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < N - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
-    ctx.lineTo(pts[N - 1][0], pts[N - 1][1]);
-    for (let i = N - 1; i >= 0; i--) { const u = i / (N - 1); ctx.lineTo(left + u * width, edgeY(c, u) + 1.2); }
+    edge(0); edge(6, true);
+    ctx.fillStyle = sh; ctx.fill();
+    // The snow: lit from above, its rounded front in soft shade, and a faint
+    // shadow line round its top (no hard outline) so it reads in both themes.
+    ctx.beginPath(); surface();
+    ctx.strokeStyle = col.shadow; ctx.lineWidth = 2.5; ctx.stroke();
+    edge(1, true);
     ctx.closePath();
-    const top = c.rect!.top - HMAX, g = ctx.createLinearGradient(0, top, 0, c.rect!.top + 2);
-    g.addColorStop(0, col.cap); g.addColorStop(1, col.shade);
+    const g = ctx.createLinearGradient(0, top - HMAX, 0, top + 1);
+    g.addColorStop(0, col.cap); g.addColorStop(0.55, col.cap); g.addColorStop(1, col.shade);
     ctx.fillStyle = g; ctx.fill();
-    // A fine edge so it reads against the page.
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < N - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
-    ctx.strokeStyle = col.edge; ctx.lineWidth = 0.75; ctx.stroke();
+    // The very top catches the light.
+    ctx.beginPath(); surface();
+    ctx.strokeStyle = col.glint; ctx.lineWidth = 1; ctx.globalAlpha = 0.7; ctx.stroke();
+    ctx.globalAlpha = 1;
+    // Here and there a crystal glints, and fades.
+    ctx.fillStyle = col.glint;
+    for (const q of c.glints) {
+      const i = Math.round(q.u * (N - 1)); if (c.h[i] < 2.5) continue;
+      const tw = Math.max(0, Math.sin(clock * q.sp + q.ph)) ** 12;
+      if (tw < 0.05) continue;
+      const x = pts[i][0], y = pts[i][1] + 1.2 + (c.grain[i] * 3) % Math.max(1, c.h[i] - 2);
+      ctx.globalAlpha = tw; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+      ctx.globalAlpha = tw * 0.5; ctx.fillRect(x - 1.8, y - 0.25, 3.6, 0.5); ctx.fillRect(x - 0.25, y - 1.8, 0.5, 3.6);
+    }
+    ctx.globalAlpha = 1;
   };
-  // An icicle hanging from (x, y): a tapered drop, snow-white at the root,
-  // clear ice at the tip, with a glint down one side.
-  const drawIcicle = (x: number, y: number, len: number, w: number, bend: number, rot = 0) => {
+  // An icicle hanging from (x, y): clear ice, a little uneven down its
+  // length, thick at the root and drawn out to a fine point; light catches
+  // one side and the other edge darkens where it bends the light. A drop of
+  // meltwater swells at the tip.
+  const drawIcicle = (x: number, y: number, len: number, bend: number, seed: number, bead = 0, rot = 0) => {
+    const w = Math.min(phone ? 3.2 : 4.6, 1.1 + len * 0.17);
+    const n = Math.max(4, Math.round(len / 2.5));
+    const half = (t: number) => (w / 2) * (1 - t) ** 0.75 * (1 + 0.14 * Math.sin(t * len * 0.8 + seed));
+    const cx = (t: number) => bend * t * t;
     ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
     ctx.beginPath();
-    ctx.moveTo(-w / 2, -0.5);
-    ctx.quadraticCurveTo(-w * 0.32 + bend * 0.3, len * 0.55, bend, len);
-    ctx.quadraticCurveTo(w * 0.36 + bend * 0.3, len * 0.5, w / 2, -0.5);
+    ctx.moveTo(-w / 2 - 0.6, -0.5);
+    for (let k = 0; k <= n; k++) { const t = k / n; ctx.lineTo(cx(t) - half(t), t * len); }
+    for (let k = n; k >= 0; k--) { const t = k / n; ctx.lineTo(cx(t) + half(t), t * len); }
+    ctx.lineTo(w / 2 + 0.6, -0.5);
     ctx.closePath();
-    const g = ctx.createLinearGradient(0, 0, 0, len);
-    g.addColorStop(0, col.cap); g.addColorStop(0.35, col.ice); g.addColorStop(1, col.ice);
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = col.edge; ctx.lineWidth = 0.6; ctx.stroke();
-    if (len > 5) {
-      ctx.beginPath(); ctx.moveTo(-w * 0.12, 1.5); ctx.quadraticCurveTo(-w * 0.1 + bend * 0.25, len * 0.4, bend * 0.6, len * 0.7);
-      ctx.strokeStyle = col.glint; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.fillStyle = col.ice; ctx.fill();
+    if (len > 4) {
+      ctx.beginPath();
+      for (let k = 0; k <= n * 0.8; k++) { const t = k / n; ctx.lineTo(cx(t) - half(t) * 0.45, t * len); }
+      ctx.strokeStyle = col.glint; ctx.lineWidth = Math.min(0.9, w * 0.22); ctx.globalAlpha = 0.85; ctx.stroke();
+      ctx.beginPath();
+      for (let k = 0; k <= n; k++) { const t = k / n; ctx.lineTo(cx(t) + half(t) * 0.9, t * len); }
+      ctx.strokeStyle = col.edge; ctx.lineWidth = 0.5; ctx.globalAlpha = 0.9; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (bead > 0.15 && len > 7) {
+      const br = 0.35 + bead * 0.9;
+      ctx.beginPath(); ctx.arc(bend, len + br * 0.6, br, 0, Math.PI * 2);
+      ctx.fillStyle = col.ice; ctx.fill();
+      ctx.fillStyle = col.glint; ctx.fillRect(bend - br * 0.45, len + br * 0.2, 0.6, 0.6);
     }
     ctx.restore();
   };
   const drawIce = (c: Cap) => {
-    const { left, width, rad } = c.rect!, y = bottomOf(c);
-    let grown = 0;
-    for (const ic of c.ice!) grown = Math.max(grown, ic.len);
-    if (grown < 0.5) return;
-    // A rim of frost along the edge they hang from.
-    ctx.globalAlpha = Math.min(1, grown / 6) * 0.9;
-    ctx.beginPath(); ctx.moveTo(left + rad * 0.7, y); ctx.lineTo(left + width - rad * 0.7, y);
-    ctx.strokeStyle = col.cap; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.globalAlpha = 1;
-    for (const ic of c.ice!) if (ic.len > 0.8) drawIcicle(left + ic.u * width, y, ic.len, Math.min(ic.w, 1 + ic.len * 0.35), ic.bend * Math.min(1, ic.len / 10));
+    const { left, width } = c.rect!, y = bottomOf(c);
+    for (const ic of c.ice!) if (ic.len > 0.6) drawIcicle(left + ic.u * width, y, ic.len, ic.bend * Math.min(1, ic.len / 10), ic.seed, ic.bead);
   };
 
   const draw = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const bottom = band();
-    ctx.fillStyle = col.flake;
-    for (const f of flakes) {
-      ctx.globalAlpha = f.a * Math.max(0, Math.min(1, 1 - (f.y - bottom) / 60));
-      ctx.beginPath(); ctx.arc(f.x + Math.sin(f.phase) * f.sway, f.y, f.r, 0, Math.PI * 2); ctx.fill();
-    }
+    const flakesAt = (front: boolean) => {
+      for (const f of flakes) {
+        if ((f.z > 0.94) !== front) continue;
+        const fade = Math.max(0, Math.min(1, 1 - (f.y - bottom) / 60));
+        if (fade <= 0) continue;
+        ctx.globalAlpha = f.a * fade;
+        const R = f.r * (front ? 1.6 : 1.9);
+        ctx.drawImage(front ? sprites.soft : sprites.sharp, f.x + sway(f) - R, f.y - R, R * 2, R * 2);
+      }
+    };
+    flakesAt(false);
     ctx.globalAlpha = 1;
     for (const c of caps) if (c.rect) { drawCap(c); if (c.ice) drawIce(c); }
-    for (const s of shards) drawIcicle(s.x, s.y, s.len, Math.min(s.w, 1 + s.len * 0.35), s.bend, s.rot);
+    for (const s of shards) drawIcicle(s.x, s.y, s.len, s.bend, s.seed, 0, s.rot);
     for (const q of bits) {
       ctx.globalAlpha = Math.max(0, Math.min(1, q.life / Math.min(q.max, 0.5)));
-      ctx.fillStyle = q.ice ? col.ice : col.cap;
-      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
+      if (q.ice) { ctx.fillStyle = col.ice; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill(); }
+      else { const R = q.r * 1.9; ctx.drawImage(sprites.puff, q.x - R, q.y - R, R * 2, R * 2); }
     }
+    flakesAt(true);   // the near, out-of-focus ones pass in front of everything
     ctx.globalAlpha = 1;
   };
 
