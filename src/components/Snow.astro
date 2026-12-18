@@ -53,6 +53,7 @@
   :global(.card:has(.cover.viewing) .snow-dust) { opacity: 0; transition: none; }
   /* The avatar flipping over (its peek, or focus): the snow isn't on the back. */
   :global(.photo.peek .snow-dust), :global(.who:focus-visible .snow-dust) { opacity: 0; }
+  @media (hover: hover) { :global(.photo:hover .snow-dust) { opacity: 0; } }   /* (it's knocked off as the flip starts; none regrows on the back) */
 </style>
 
 <script>
