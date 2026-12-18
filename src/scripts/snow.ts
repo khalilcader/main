@@ -21,8 +21,8 @@ const SEASONAL = false;
 const inSeason = (d: Date) => SEASONAL && ((d.getMonth() === 11 && d.getDate() >= 12) || (d.getMonth() === 0 && d.getDate() <= 2));
 
 const PAD = 14;            // room above the dusting on its canvas, px (card units)
-const FILL_SECONDS = 50;   // about how long a dusting takes to build
-const ICE_AFTER = 40;      // seconds of snow on a cover before icicles start
+const FILL_SECONDS = 18;   // about how long a dusting takes to build
+const ICE_AFTER = 25;      // seconds of snow on a cover before icicles start
 const ICE_GAP = 100;       // about one icicle per this many px of flat underside (screen px)
 
 interface Puff { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; len?: number; spin?: number; a?: number }
