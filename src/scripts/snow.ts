@@ -144,7 +144,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     for (let x = 0; x < w; x++) if (d.cap[x] > 0) low = Math.max(low, d.edge[x]);
     d.h = Math.ceil(d.top + low + 2);
     // Sharp at the size it's shown.
-    d.scale = Math.max(1, d.k) * dpr();
+    d.scale = Math.max(0.2, d.k) * dpr();   // at the size it's shown, not the card's full size (memory)
     d.cv.width = Math.round(w * d.scale); d.cv.height = Math.round(d.h * d.scale);
     d.cv.style.width = `${w}px`; d.cv.style.height = `${d.h}px`;
     // Where the surface sits in its host, in layout px (offsets, not rects, so
@@ -480,8 +480,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     }
     flakeRaf = requestAnimationFrame(drawFlakes);
   };
-  const flakesOn = () => { if (!flakeRaf && !document.hidden && sprites.length) { flakeT = 0; flakeRaf = requestAnimationFrame(drawFlakes); } };
+  let fallSeen = true;
+  const flakesOn = () => { if (!flakeRaf && !document.hidden && fallSeen && sprites.length) { flakeT = 0; flakeRaf = requestAnimationFrame(drawFlakes); } };
   const flakesOff = () => { cancelAnimationFrame(flakeRaf); flakeRaf = 0; };
+  // Not drawn once it's scrolled out of view (phones, where it scrolls with the page).
+  new IntersectionObserver(([e]) => { fallSeen = e.isIntersecting; if (fallSeen) { if (timer) flakesOn(); } else flakesOff(); }).observe(fall);
   const sizeFlakes = (h: number) => {
     fw = fall.clientWidth || innerWidth; fh = h;
     fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
@@ -500,13 +503,19 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const lows = dusts.filter((d) => d.ice).map((d) => d.host.getBoundingClientRect().bottom + (phone ? scrollY : 0));
     const ph = Math.round(Math.max(h + 40, lows.length ? Math.max(...lows) + 160 : 0));
     puffCv.style.height = `${ph}px`;
-    puffCv.width = Math.round(puffCv.clientWidth * dpr()); puffCv.height = Math.round(ph * dpr());
+    puffH = ph;
+    if (puffCv.width) { puffCv.width = 0; ensurePuffs(); }
   };
 
   // ---- Brushed-off dust: drawn only while there is some ---------------------
   const puffs: Puff[] = [];
+  // Its canvas only has pixels while something is falling on it (it's most
+  // of the screen on desktop; ~20MB held for nothing otherwise).
+  let puffH = 0;
+  const ensurePuffs = () => { if (!puffCv.width) { puffCv.width = Math.round(puffCv.clientWidth * dpr()); puffCv.height = Math.round(puffH * dpr()); } };
   let puffRaf = 0, puffT = 0;
   const puff = (cx: number, cy: number, n: number, vx: number) => {
+    ensurePuffs();
     const o = puffCv.getBoundingClientRect();
     for (let k = 0; k < n && puffs.length < 300; k++) {
       const max = 0.6 + Math.random() * 0.7;
@@ -515,6 +524,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     if (!puffRaf) { puffT = 0; puffRaf = requestAnimationFrame(drawPuffs); }
   };
   const shard = (x: number, y: number, len: number, w: number, vx: number) => {
+    ensurePuffs();
     const o = puffCv.getBoundingClientRect();
     puffs.push({ x: x - o.left, y: y - o.top, vx: vx * 0.15 + (Math.random() - 0.5) * 30, vy: 10, life: 1.4, max: 1.4, r: w / 2, len, spin: (Math.random() - 0.5) * 3 + vx * 0.004, a: 0 });
     if (!puffRaf) { puffT = 0; puffRaf = requestAnimationFrame(drawPuffs); }
@@ -544,6 +554,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     }
     g.globalAlpha = 1;
     puffRaf = puffs.length ? requestAnimationFrame(drawPuffs) : 0;
+    if (!puffRaf) { puffCv.width = 0; puffCv.height = 0; }
   };
 
   // ---- Running it -----------------------------------------------------------
