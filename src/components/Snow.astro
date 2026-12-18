@@ -1,0 +1,26 @@
+---
+// The holiday snowfall (scripts/snow.ts): flakes drift down the top of the
+// page and settle on the covers' top edges, where they can be wiped off; the
+// row's motion blows and slides the snow, and icicles grow that snap off. Dec 12 to Jan 2 by the visitor's date once
+// SEASONAL is on in snow.ts (it switches itself off, no deploy); ?snow=1 shows it any day, ?snow=0 hides it.
+---
+<canvas class="snow" aria-hidden="true" hidden></canvas>
+
+<style>
+  /* Over the covers (the caps sit on their edges), under the header, the
+     grid's top bar and the row's edge fades (25), and under an open cover. */
+  .snow {
+    position: fixed; left: 0; top: 0; z-index: 24;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    opacity: 0; transition: opacity 2.5s ease-out;
+  }
+  .snow.on { opacity: 1; }
+  /* Phones: the top of the page only, scrolling away with it. */
+  :global(html.mobile) .snow { position: absolute; height: var(--snow-height); }
+</style>
+
+<script>
+  import { mountSnow } from '../scripts/snow';
+  mountSnow(document.querySelector<HTMLCanvasElement>('canvas.snow'));
+</script>
