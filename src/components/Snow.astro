@@ -7,7 +7,7 @@
 // off, no deploy); ?snow=1 shows it any day, ?snow=0 hides it.
 ---
 <div class="snow-fall" aria-hidden="true" hidden></div>
-<canvas class="snow-puffs" aria-hidden="true" hidden></canvas>
+<canvas class="snow-puffs" width="0" height="0" aria-hidden="true" hidden></canvas>
 
 <style>
   /* Down to the first covers' tops (heights set by the script). The brushed-off
@@ -42,6 +42,10 @@
   :global(.snow-chunk) { position: fixed; z-index: 31; pointer-events: none; transform-origin: 50% 100%; }
   /* Not on a cover that's open (it flies out of its card). */
   :global(.card:has(.cover.viewing) .snow-dust) { opacity: 0; transition: none; }
+  /* Not while a project is open (focused on desktop, the viewer on phones):
+     the open cover's snow and the falling snow fade out, back on close. */
+  :global(.card[data-open] .snow-dust) { opacity: 0; transition-duration: 0.4s; }
+  :global(html[data-viewing]) .snow-fall, :global(html:has(.card[data-open])) .snow-fall { opacity: 0; transition-duration: 0.4s; }
   /* The avatar flipping over (its peek, or focus): the snow isn't on the back. */
   :global(.photo.peek .snow-dust), :global(.who:focus-visible .snow-dust) { opacity: 0; }
   @media (hover: hover) { :global(.photo:hover .snow-dust) { opacity: 0; } }   /* (it's knocked off as the flip starts; none regrows on the back) */
