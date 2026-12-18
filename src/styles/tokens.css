@@ -7,10 +7,14 @@
 :root {
   /* Color */
   --color-bg: #f5f5f5;
-  --color-snow: #647a9b;                   /* the holiday snow (Snow.astro), falling: a cool grey-blue, white wouldn't show on the light page */
-  --color-snow-cap: #ffffff;              /* the dusting on the covers, and brushed-off dust */
-  --color-snow-shade: #cfd9e6;            /* the dusting's shaded underside */
-  --color-snow-shadow: rgba(30, 50, 80, 0.32);   /* a hair along the dusting's top, so it reads on the light page */
+  --color-snow: #6f9ad3;                   /* the holiday snow (Snow.astro), falling: a clear light blue, white wouldn't show on the light page */
+  --snow-speck-scale: 1.45;               /* the falling specks a bit bigger on the light page */
+  --color-snow-cap: #f7fbff;              /* the dusting on the covers, and brushed-off dust */
+  --color-snow-shade: #b9d3f0;            /* the dusting's shaded underside */
+  --color-snow-shadow: rgba(110, 155, 215, 0.55);   /* a hair along the dusting's top, so it reads on the light page */
+  --color-ice: rgba(205, 224, 243, 0.9);   /* icicles under the covers */
+  --color-ice-edge: rgba(40, 70, 110, 0.38);   /* their outline, so they read on the light page */
+  --color-ice-glint: #ffffff;             /* the light down one side */
   --color-fg: #000000;
   --color-focus: #2f5bd8;
   --color-cover-bg: #ffffff;
@@ -357,8 +361,11 @@
   :root:not([data-scheme="light"]) {
     --color-bg: #121211;
     --color-snow: #ffffff;
+    --snow-speck-scale: 1;
     --color-snow-shade: #c9d3e0;
     --color-snow-shadow: rgba(0, 0, 0, 0.35);
+    --color-ice: rgba(220, 236, 255, 0.88);
+    --color-ice-edge: rgba(170, 200, 235, 0.45);
     --color-fg: #ecece8;
     --color-focus: #8fa9ff;
     --color-cover-bg: #1c1c1e;
@@ -495,8 +502,11 @@
 :root[data-scheme="dark"] {
   --color-bg: #121211;
   --color-snow: #ffffff;
+  --snow-speck-scale: 1;
   --color-snow-shade: #c9d3e0;
   --color-snow-shadow: rgba(0, 0, 0, 0.35);
+  --color-ice: rgba(220, 236, 255, 0.88);
+  --color-ice-edge: rgba(170, 200, 235, 0.45);
   --color-fg: #ecece8;
   --color-focus: #8fa9ff;
   --color-cover-bg: #1c1c1e;
