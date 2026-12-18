@@ -7,7 +7,7 @@
 :root {
   /* Color */
   --color-bg: #f5f5f5;
-  --color-snow: #6f9ad3;                   /* the holiday snow (Snow.astro), falling: a clear light blue, white wouldn't show on the light page */
+  --color-snow: #9db0c8;                   /* the holiday snow (Snow.astro), falling: a soft blue-grey, white wouldn't show on the light page */
   --snow-speck-scale: 1.45;               /* the falling specks a bit bigger on the light page */
   --color-snow-cap: #f7fbff;              /* the dusting on the covers, and brushed-off dust */
   --color-snow-shade: #b9d3f0;            /* the dusting's shaded underside */
