@@ -267,7 +267,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     g.clearRect(0, 0, w, h);
     // Its top smoothed over a few screen px, so the outline is a soft drift
     // rather than every grain (which read as crunchy).
-    const n = Math.max(1, Math.round(2.5 / d.k)), sm = new Float32Array(w), sum = new Float64Array(w + 1);
+    const n = Math.max(1, Math.round(4 / d.k)), sm = new Float32Array(w), sum = new Float64Array(w + 1);
     for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], cap[x]);
     for (let x = 0; x < w; x++) {
       const a = Math.max(0, x - n), b = Math.min(w, x + n + 1);
@@ -380,9 +380,30 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   // The avatar flipping over knocks all its snow off, the same puff as wiping it.
   const shake = (d: Dust) => {
     const r = d.cv.getBoundingClientRect(), k = r.width / d.w;
-    for (let x = 0; x < d.w; x += Math.max(1, Math.round(4 / k))) {
+    if (!r.width || !d.depth.some((v) => v > 0.4)) return;
+    // The pile itself slides off in a few chunks that tip over and drop,
+    // shedding powder as they go (copies of its canvas, so nothing redraws).
+    const parts = 3, cw = d.w / parts;
+    for (let i = 0; i < parts; i++) {
+      const c = document.createElement('canvas');
+      const sx = Math.round(i * cw * d.scale), sw = Math.round(cw * d.scale);
+      c.width = sw; c.height = d.cv.height;
+      c.getContext('2d')!.drawImage(d.cv, sx, 0, sw, d.cv.height, 0, 0, sw, d.cv.height);
+      c.className = 'snow-chunk'; c.setAttribute('aria-hidden', 'true');
+      Object.assign(c.style, { left: `${r.left + i * cw * k}px`, top: `${r.top}px`, width: `${cw * k}px`, height: `${r.height}px` });
+      document.body.appendChild(c);
+      const side = i - (parts - 1) / 2, dir = side || (Math.random() - 0.5);
+      const fall = 70 + Math.random() * 40, drift = dir * (14 + Math.random() * 10), spin = dir * (25 + Math.random() * 30);
+      const delay = Math.abs(side) * 40 + Math.random() * 60;
+      c.animate([
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${drift * 0.3}px, -3px) rotate(${spin * 0.2}deg)`, opacity: 1, offset: 0.18 },
+        { transform: `translate(${drift}px, ${fall}px) rotate(${spin}deg)`, opacity: 0 },
+      ], { duration: 650 + Math.random() * 150, delay, easing: 'cubic-bezier(0.45, 0, 0.85, 0.5)', fill: 'both' }).finished.then(() => c.remove(), () => c.remove());
+    }
+    for (let x = 0; x < d.w; x += Math.max(1, Math.round(3 / k))) {
       const s = Math.min(d.depth[x], d.cap[x]);
-      if (s > 0.4) puff(r.left + x * k, r.top + (d.top + d.edge[x]) * k, Math.min(4, Math.ceil(s)), (x / d.w - 0.5) * 120);
+      if (s > 0.4) puff(r.left + x * k, r.top + (d.top + d.edge[x] - s / d.k) * k, Math.min(6, Math.ceil(s * 1.5)), (x / d.w - 0.5) * 160);
     }
     d.depth.fill(0); d.dirty = true; drawDust(d);
   };
@@ -401,9 +422,10 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   // repeated and slid down by a CSS animation: the browser moves them on the
   // GPU, with no script or redrawing per frame.
   const LAYERS = [
-    { tile: 220, n: 30, r: [0.3, 0.55], a: [0.25, 0.45], speed: 11, sway: 4 },
-    { tile: 300, n: 16, r: [0.55, 0.85], a: [0.4, 0.65], speed: 19, sway: 7 },
-    { tile: 380, n: 7, r: [0.85, 1.25], a: [0.55, 0.8], speed: 30, sway: 10 },
+    { tile: 220, n: 30, r: [0.45, 0.75], a: [0.3, 0.5], speed: 11, sway: 4, soft: 0.5 },
+    { tile: 300, n: 16, r: [0.8, 1.2], a: [0.45, 0.7], speed: 19, sway: 7, soft: 0.6 },
+    { tile: 380, n: 7, r: [1.3, 1.9], a: [0.55, 0.8], speed: 30, sway: 10, soft: 0.8 },
+    { tile: 520, n: 3, r: [2.2, 3.2], a: [0.25, 0.4], speed: 44, sway: 14, soft: 1.6 },   // a few close by, out of focus
   ];
   const sheets = LAYERS.map((l) => {
     const sway = document.createElement('div'); sway.className = 'snow-sway';
@@ -413,15 +435,30 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     sway.appendChild(sheet); fall.appendChild(sway);
     return { l, sheet };
   });
+  const rgb = (c: string) => {   // any CSS colour, as r, g, b
+    const t = document.createElement('canvas').getContext('2d')!; t.fillStyle = c; t.fillRect(0, 0, 1, 1);
+    return [...t.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
   const paintSheets = () => {
     for (const { l, sheet } of sheets) {
-      const k = 2, c = document.createElement('canvas'); c.width = c.height = l.tile * k;
+      const k = 3, c = document.createElement('canvas'); c.width = c.height = l.tile * k;
       const g = c.getContext('2d')!; g.scale(k, k); g.fillStyle = col.fall;
+      const [cr, cg, cb] = rgb(col.fall), solid = `rgb(${cr},${cg},${cb})`, clear = `rgba(${cr},${cg},${cb},0)`;
       const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1;
       for (let i = 0; i < l.n; i++) {
         const r = (l.r[0] + Math.random() * (l.r[1] - l.r[0])) * big;
-        g.globalAlpha = Math.min(1, (l.a[0] + Math.random() * (l.a[1] - l.a[0])) * (0.5 + big / 2));
-        g.beginPath(); g.arc(Math.random() * l.tile, Math.random() * l.tile, r, 0, Math.PI * 2); g.fill();
+        const a = Math.min(1, (l.a[0] + Math.random() * (l.a[1] - l.a[0])) * (0.5 + big / 2));
+        const x = Math.random() * l.tile, y = Math.random() * l.tile, R = r * (1 + l.soft);
+        // A round flake, its edge falling off smoothly (more for the near,
+        // out-of-focus ones). Drawn again across the tile's edges so it wraps.
+        g.globalAlpha = a;
+        for (const ox of [-l.tile, 0, l.tile]) for (const oy of [-l.tile, 0, l.tile]) {
+          const cx = x + ox, cy = y + oy;
+          if (cx < -R || cx > l.tile + R || cy < -R || cy > l.tile + R) continue;
+          const f = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+          f.addColorStop(0, solid); f.addColorStop(r / R * 0.75, solid); f.addColorStop(1, clear);
+          g.fillStyle = f; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+        }
       }
       sheet.style.backgroundImage = `url(${c.toDataURL()})`;
     }
@@ -444,7 +481,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const o = puffCv.getBoundingClientRect();
     for (let k = 0; k < n && puffs.length < 300; k++) {
       const max = 0.6 + Math.random() * 0.7;
-      puffs.push({ x: cx - o.left + (Math.random() - 0.5) * 8, y: cy - o.top - Math.random() * 3, vx: vx + (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 70, life: max, max, r: 0.4 + Math.random() * 0.8 });
+      puffs.push({ x: cx - o.left + (Math.random() - 0.5) * 8, y: cy - o.top - Math.random() * 3, vx: vx + (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 70, life: max, max, r: 0.6 + Math.random() * 0.9 });
     }
     if (!puffRaf) { puffT = 0; puffRaf = requestAnimationFrame(drawPuffs); }
   };
@@ -474,7 +511,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       p.vx *= 1 - 3 * dt; p.vy = p.vy * (1 - 2 * dt) + 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       if (p.life <= 0) { puffs.splice(i, 1); continue; }
       g.globalAlpha = 0.8 * p.life / p.max;
-      g.fillRect(p.x, p.y, p.r * 2, p.r * 2);
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
     }
     g.globalAlpha = 1;
     puffRaf = puffs.length ? requestAnimationFrame(drawPuffs) : 0;
