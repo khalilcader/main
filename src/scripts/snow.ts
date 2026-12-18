@@ -3,8 +3,8 @@
 // of the cursor (a finger on phones) brushes off.
 //
 // Built to cost next to nothing:
-//  - Each cover's dusting is its own small canvas inside the card, so it moves,
-//    lifts and scales with the card for free (nothing is measured per frame),
+//  - Each surface's dusting (the covers, the avatar, the view buttons) is its
+//    own small canvas inside it, so it moves, lifts and scales with it for free (nothing is measured per frame),
 //    and it only redraws when the snow on it changes (a few times a second
 //    while it builds, then not at all).
 //  - The falling snow is pre-drawn sheets of specks slid down by CSS
@@ -25,11 +25,17 @@ const FILL_SECONDS = 50;   // about how long a dusting takes to build
 
 interface Puff { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number }
 interface Dust {
-  card: HTMLElement; cover: HTMLElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D;
+  host: HTMLElement;      // what it sits on and moves with: a card, the avatar, the view buttons
+  shape: HTMLElement;     // the surface inside it whose outline it follows
+  onCard: boolean;
+  cv: HTMLCanvasElement; g: CanvasRenderingContext2D;
   w: number; h: number; scale: number;
-  edge: Float32Array;     // the cover's top edge, px down from its top, per px column
-  room: Float32Array;     // how deep snow can lie there (none where the edge turns steep)
-  depth: Float32Array;    // the snow, per px column
+  k: number;              // screen px per px of the surface (cards are scaled with a transform)
+  top: number;            // the surface's top on the canvas, its px
+  clip: string;           // the outline the edge was read from
+  edge: Float32Array;     // the surface's top edge, its px down from its top, per column
+  room: Float32Array;     // how deep snow can lie there, screen px (none where the edge turns steep)
+  depth: Float32Array;    // the snow, screen px, per column
   rough: Float32Array;    // a fixed, fine unevenness to its top
   seen: boolean; dirty: boolean;
 }
@@ -57,14 +63,19 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   // ---- The dusting on each cover ------------------------------------------
   const dusts: Dust[] = [];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
-  // The cover's top edge from its clip-path (or its border radius, before the
-  // clip is set): the first covered row in each column, to a fraction of a px.
+  // A surface's corner radius, roughly (enough to know how deep to look).
+  const radius = (d: Dust) => {
+    const r = (el: HTMLElement) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    return Math.min(Math.max(r(d.shape), r(d.host) / 0.6, 6), d.w / 2);   // (a card's own radius is its corner's 0.6)
+  };
+  // The surface's top edge from its clip-path (or its border radius, before
+  // the clip is set): the first covered row in each column, to a fraction of a px.
   const readEdge = (d: Dust) => {
-    const { w } = d, r = Math.min(parseFloat(getComputedStyle(d.cover).borderTopLeftRadius) || 0, w / 2);
-    const deep = Math.ceil(Math.max(r, 4)) + 2;
+    const { w } = d, r = radius(d);
+    const deep = Math.ceil(r * 1.7) + 2;   // a smoothed corner reaches past its radius
     const off = document.createElement('canvas'); off.width = w; off.height = deep;
     const o = off.getContext('2d', { willReadFrequently: true })!;
-    const clip = d.cover.style.clipPath.match(/path\("(.+)"\)/);
+    const clip = d.clip.match(/path\("(.+)"\)/);
     o.beginPath();
     if (clip) o.fill(new Path2D(clip[1]));
     else { o.roundRect(0, 0, w, deep + r, r); o.fill(); }
@@ -73,33 +84,45 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     for (let x = 0; x < w; x++) {
       let y = 0, cover = 0;
       for (; y < deep; y++) { cover = px[(y * w + x) * 4 + 3] / 255; if (cover > 0) break; }
-      d.edge[x] = y >= deep ? deep : y + 1 - cover;
+      d.edge[x] = y >= deep ? -1 : y + 1 - cover;   // -1: no top found here (the side of a corner)
     }
     for (let x = 0; x < w; x++) {
-      const slope = Math.abs((d.edge[Math.min(w - 1, x + 1)] - d.edge[Math.max(0, x - 1)]) / 2);
+      const a = d.edge[Math.max(0, x - 1)], b = d.edge[Math.min(w - 1, x + 1)];
+      if (d.edge[x] < 0 || a < 0 || b < 0) { d.room[x] = 0; d.edge[x] = Math.max(0, d.edge[x]); continue; }
+      const slope = Math.abs((b - a) / 2);
       d.room[x] = DEPTH * Math.max(0, 1 - slope * 1.6) ** 2;   // flat: full depth; steeper than about 30°: none
     }
   };
+  // Snow is measured in screen px, so it lies as deep on a small grid cover as
+  // on a big row one; the canvas is in the surface's own px and scales with it.
+  const shownScale = (d: Dust) => d.shape.getBoundingClientRect().width / (d.shape.offsetWidth || 1);
   const sizeDust = (d: Dust) => {
-    const w = Math.round(d.card.offsetWidth);
+    const w = Math.round(d.shape.offsetWidth);
     if (!w) return;
-    const h = Math.ceil(PAD + DEPTH + Math.max(8, (parseFloat(getComputedStyle(d.cover).borderTopLeftRadius) || 0) * 0.6));
-    if (w !== d.w || !d.edge.length) {
+    const clip = d.shape.style.clipPath;
+    if (w !== d.w || clip !== d.clip || !d.edge.length) {
       const old = d.depth;
-      d.w = w; d.h = h; readEdge(d);
+      d.w = w; d.clip = clip; readEdge(d);
       d.depth = new Float32Array(w); d.rough = new Float32Array(w);
       for (let x = 0; x < w; x++) { d.depth[x] = old.length ? old[Math.min(old.length - 1, Math.round(x * old.length / w))] : 0; d.rough[x] = Math.random(); }
       for (let k = 0; k < 3; k++) for (let x = 1; x < w - 1; x++) d.rough[x] = (d.rough[x - 1] + d.rough[x] + d.rough[x + 1]) / 3;   // soft, not spiky
     }
-    // Sharp at the size the card is shown (it's scaled with a transform).
-    d.scale = Math.max(1, d.card.getBoundingClientRect().width / w) * dpr();
-    d.cv.width = Math.round(w * d.scale); d.cv.height = Math.round(h * d.scale);
-    d.cv.style.width = `${w}px`; d.cv.style.height = `${h}px`; d.cv.style.top = `${-PAD - DEPTH}px`;
+    d.k = Math.max(0.05, shownScale(d));
+    d.top = (PAD + DEPTH) / d.k;
+    let low = 0;
+    for (let x = 0; x < w; x++) if (d.room[x] > 0) low = Math.max(low, d.edge[x]);
+    d.h = Math.ceil(d.top + low + 2);
+    // Sharp at the size it's shown.
+    d.scale = Math.max(1, d.k) * dpr();
+    d.cv.width = Math.round(w * d.scale); d.cv.height = Math.round(d.h * d.scale);
+    d.cv.style.width = `${w}px`; d.cv.style.height = `${d.h}px`;
+    const sr = d.shape.getBoundingClientRect(), hr = d.host.getBoundingClientRect(), hk = hr.width / (d.host.offsetWidth || 1);
+    d.cv.style.left = `${(sr.left - hr.left) / hk}px`; d.cv.style.top = `${(sr.top - hr.top) / hk - d.top}px`;
     d.dirty = true;
   };
   const drawDust = (d: Dust) => {
     d.dirty = false;
-    const { g, w, h, depth, room, edge, rough } = d, top = PAD + DEPTH;
+    const { g, w, h, depth, room, edge, rough, top } = d, u = 1 / d.k;   // u: one screen px, in its px
     g.setTransform(d.scale, 0, 0, d.scale, 0, 0);
     g.clearRect(0, 0, w, h);
     // The powder, column by column (1px wide): dense and bright through its
@@ -108,37 +131,36 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       const s = Math.min(depth[x], room[x]);
       if (s < 0.15) continue;
       const base = top + edge[x];
-      const t = base - s - (rough[x] - 0.5) * Math.min(1.2, s * 0.4);
+      const t = base - (s + (rough[x] - 0.5) * Math.min(1.2, s * 0.4)) * u;
       // Its top half-pixel soft (powder thins out), the body solid.
-      g.globalAlpha = 0.45; g.fillStyle = col.snow; g.fillRect(x, t - 0.5, 1, 0.5);
+      g.globalAlpha = 0.45; g.fillStyle = col.snow; g.fillRect(x, t - 0.5 * u, 1, 0.5 * u);
       g.globalAlpha = Math.min(1, 0.5 + s * 0.25); g.fillRect(x, t, 1, base - t);
-      if (s > 1.2) { g.globalAlpha = 0.45; g.fillStyle = col.grain; g.fillRect(x, base - Math.min(1.4, s * 0.35), 1, Math.min(1.4, s * 0.35)); }   // its shaded underside
+      if (s > 1.2) { const b = Math.min(1.4, s * 0.35) * u; g.globalAlpha = 0.45; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
     }
     // A hair of shadow along its top so it reads on the light page.
-    g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.6; g.beginPath();
+    g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.7 * u; g.beginPath();
     let on = false;
     for (let x = 0; x < w; x++) {
       const s = Math.min(depth[x], room[x]);
       if (s < 0.6) { on = false; continue; }
-      const y = top + edge[x] - s - 0.3;
+      const y = top + edge[x] - (s + 0.3) * u;
       if (on) g.lineTo(x, y); else { g.moveTo(x, y); on = true; }
     }
     g.stroke();
   };
-  const addDust = (card: HTMLElement) => {
-    const cover = card.querySelector<HTMLElement>('.cover');
-    if (!cover) return;
+  const addDust = (host: HTMLElement | null, shape: HTMLElement | null, onCard = false) => {
+    if (!host || !shape || !shape.offsetWidth) return;
     const cv = document.createElement('canvas');
     cv.className = 'snow-dust'; cv.setAttribute('aria-hidden', 'true');
-    cover.after(cv);
-    const d: Dust = { card, cover, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), seen: false, dirty: true };
+    if (onCard) shape.after(cv); else host.appendChild(cv);   // on a card: over the cover, under its title
+    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), seen: false, dirty: true };
     dusts.push(d);
     sizeDust(d);
   };
   let cards = [...document.querySelectorAll<HTMLElement>('.stage .card')];
   // Phones: the snow is the top of the page, so only the first row of covers.
   if (phone) { const t0 = Math.min(...cards.map((c) => c.offsetTop)); cards = cards.filter((c) => c.offsetTop < t0 + 40); }
-  const watch = new IntersectionObserver((es) => { for (const e of es) { const d = dusts.find((q) => q.card === e.target); if (d) d.seen = e.isIntersecting; } });
+  const watch = new IntersectionObserver((es) => { for (const e of es) { const d = dusts.find((q) => q.host === e.target); if (d) d.seen = e.isIntersecting; } });
 
   // Building up: a few grains on each cover in view, several times a second.
   const settle = (d: Dust, a: number, b: number) => {
@@ -179,9 +201,9 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (!d.seen || !d.w) continue;
       const r = d.cv.getBoundingClientRect();
       if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom + 12) continue;
-      const k = d.w / r.width, lx = (cx - r.left) * k, ly = (cy - r.top) * k;
-      const x0 = Math.round(lx), reach = phone ? 14 : 16;
-      if (x0 < 0 || x0 >= d.w || ly < PAD - 6) continue;
+      const k = d.w / r.width, lx = (cx - r.left) * k;
+      const x0 = Math.round(lx), reach = Math.round((phone ? 14 : 16) * k);
+      if (x0 < 0 || x0 >= d.w || cy - r.top < PAD - 6) continue;
       let got = 0;
       const frac = Math.min(0.95, 0.25 + speed / 1500);
       for (let x = Math.max(0, x0 - reach); x < Math.min(d.w, x0 + reach); x++) {
@@ -189,11 +211,12 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
         d.depth[x] -= dh; got += dh;
       }
       // A little pushed ahead; the rest puffs off as dust.
-      const ahead = x0 + Math.sign(vx) * (reach + 4);
+      const ahead = x0 + Math.sign(vx) * (reach + Math.round(4 * k));
       if (Math.abs(vx) > 200 && ahead > 2 && ahead < d.w - 3) for (let j = -3; j <= 3; j++) d.depth[ahead + j] += got * 0.3 / 7;
-      settle(d, x0 - reach - 8, x0 + reach + 8);
+      settle(d, x0 - reach - 8, x0 + reach + 8 * Math.ceil(k));
       d.dirty = true;
-      if (got > 0.5) puff(cx, r.top + (PAD + DEPTH + d.edge[Math.min(d.w - 1, x0)]) / k, Math.min(18, Math.ceil(got / 1.5)), vx * 0.25);
+      got /= k;   // columns are its px; the snow counted in screen px
+      if (got > 0.5) puff(cx, r.top + (d.top + d.edge[Math.min(d.w - 1, x0)]) / k, Math.min(18, Math.ceil(got / 1.5)), vx * 0.25);
     }
   };
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') brush(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
@@ -230,7 +253,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     }
   };
   const sizeFall = () => {   // down to just past the first covers' tops
-    const tops = dusts.map((d) => d.card.getBoundingClientRect().top + (phone ? scrollY : 0)).filter((t) => t > 0);
+    const tops = dusts.filter((d) => d.onCard).map((d) => d.host.getBoundingClientRect().top + (phone ? scrollY : 0)).filter((t) => t > 0);
     const h = Math.round((tops.length ? Math.min(...tops) : 240) + 24);
     fall.style.height = `${h}px`;
     puffCv.style.height = `${h + 40}px`;
@@ -271,6 +294,12 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   let timer = 0, lastTick = 0;
   const tick = () => {
     const now = performance.now(), dt = Math.min(0.5, (now - lastTick) / 1000); lastTick = now;
+    for (const d of dusts) {
+      if (!d.seen) continue;
+      // The covers change shape and size between the row and the grid: refit.
+      const k = shownScale(d);
+      if (d.shape.style.clipPath !== d.clip || Math.abs(k - d.k) / d.k > 0.12) sizeDust(d);
+    }
     grow(dt);
     for (const d of dusts) if (d.dirty && d.seen) drawDust(d);
   };
@@ -291,8 +320,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const start = () => {
     if (started) return; started = true;
     recolor();
-    for (const c of cards) addDust(c);
-    for (const d of dusts) watch.observe(d.card);
+    for (const c of cards) addDust(c, c.querySelector<HTMLElement>('.cover'), true);
+    // The other solid surfaces up top: the avatar and the view buttons.
+    addDust(document.querySelector<HTMLElement>('.site-header .photo'), document.querySelector<HTMLElement>('.site-header .face.front .surface'));
+    addDust(document.getElementById('view-tools'), document.querySelector<HTMLElement>('#view-tools > .smooth-layer'));
+    for (const d of dusts) watch.observe(d.host);
     // The falling snow goes behind the covers: into the row's stage, under its cards.
     const stage = document.querySelector('.stage');
     if (stage) stage.prepend(fall);
