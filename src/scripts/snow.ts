@@ -557,6 +557,55 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     if (!puffRaf) { puffCv.width = 0; puffCv.height = 0; }
   };
 
+  // ---- The drift along the bottom ---------------------------------------------
+  // Snow banked up along the foot of the screen: low in the middle and rising
+  // toward both sides, a valley that frames the covers. It builds up slowly
+  // (redrawn on the slow timer only while it grows), then just sits there.
+  const ground = document.createElement('canvas');
+  ground.className = 'snow-ground'; ground.setAttribute('aria-hidden', 'true');
+  const groundCtx = ground.getContext('2d')!;
+  const GROUND_SECONDS = 45;
+  let groundLevel = 0, groundDirty = true, gw = 0, gh = 0;
+  const gPhase = [0, 0, 0, 0].map(() => Math.random() * 6.3);
+  const sizeGround = () => {
+    gw = innerWidth;
+    gh = Math.round(phone ? Math.min(70, innerHeight * 0.09) : Math.min(120, innerHeight * 0.14));   // its highest, at the sides
+    const k = dpr();
+    ground.width = Math.round(gw * k); ground.height = Math.round((gh + 12) * k);
+    ground.style.height = `${gh + 12}px`;
+    groundDirty = true;
+  };
+  // Its height at x (0 to 1 of its full height): the valley, plus long drifts.
+  const bank = (x: number, back: boolean) => {
+    const u = Math.abs(2 * x / gw - 1), ph = back ? 2 : 0;
+    const valley = 0.1 + 0.9 * u ** (back ? 1.8 : 2.4);
+    const drifts = 0.05 * Math.sin(x / 90 + gPhase[ph]) + 0.035 * Math.sin(x / 37 + gPhase[ph + 1]);
+    return Math.max(0, (back ? valley * 1.12 + 0.04 : valley) + drifts * (0.4 + u));
+  };
+  const drawGround = () => {
+    groundDirty = false;
+    const g = groundCtx, k = dpr(), top = 12, ease = 1 - (1 - groundLevel) ** 2;
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, gw, gh + top);
+    if (ease <= 0) return;
+    const layer = (back: boolean) => {
+      const path = new Path2D(); path.moveTo(0, gh + top);
+      for (let x = 0; x <= gw; x += 3) path.lineTo(x, gh + top - bank(x, back) * gh * ease);
+      path.lineTo(gw, gh + top); path.closePath();
+      return path;
+    };
+    // Behind: a ridge a little higher and cooler; in front: the bright bank.
+    g.save(); g.globalAlpha = 0.85;
+    g.fillStyle = col.grain; g.fill(layer(true)); g.restore();
+    const fill = g.createLinearGradient(0, top, 0, gh + top);
+    fill.addColorStop(0, col.snow); fill.addColorStop(0.6, col.snow); fill.addColorStop(1, col.grain);
+    g.save(); g.shadowColor = col.shadow; g.shadowBlur = 6 * k; g.shadowOffsetY = -1 * k;
+    g.fillStyle = fill; g.fill(layer(false)); g.restore();
+  };
+  const growGround = (dt: number) => {
+    if (groundLevel < 1) { groundLevel = Math.min(1, groundLevel + dt / GROUND_SECONDS); groundDirty = true; }
+    if (groundDirty) drawGround();
+  };
+
   // ---- Running it -----------------------------------------------------------
   // The dusting builds on a slow timer (not every frame), only while the tab
   // is in front, and redraws only the covers whose snow changed.
@@ -570,6 +619,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (d.shape.style.clipPath !== d.clip || Math.abs(k - d.k) / d.k > 0.12) sizeDust(d);
     }
     grow(dt);
+    growGround(dt);
     for (const d of dusts) if (d.seen) growIce(d, dt);
     for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); }
   };
@@ -581,8 +631,8 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   addEventListener('pointermove', redraw, { passive: true });
   addEventListener('touchmove', redraw, { passive: true });
   let resizeT = 0;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { for (const d of dusts) sizeDust(d); sizeFall(); }, 150); });
-  const retheme = () => { recolor(); paintSheets(); };
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { for (const d of dusts) sizeDust(d); sizeFall(); sizeGround(); }, 150); });
+  const retheme = () => { recolor(); paintSheets(); groundDirty = true; };
   new MutationObserver(retheme).observe(root, { attributes: true, attributeFilter: ['data-scheme'] });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 
@@ -601,6 +651,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const stage = document.querySelector('.stage');
     if (stage) stage.prepend(fall);
     fall.hidden = false; puffCv.hidden = false;
+    document.body.appendChild(ground); sizeGround();
     paintSheets(); sizeFall();
     run();
     requestAnimationFrame(() => root.classList.add('snow-on'));

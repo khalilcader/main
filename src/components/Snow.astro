@@ -38,6 +38,15 @@
     opacity: 0; transition: opacity 2.5s ease-out;
   }
   :global(html.snow-on .snow-dust) { opacity: 1; }
+  /* The drift along the foot of the screen (snow.ts): over the covers' lower
+     corners, under the header and the brushed-off dust. */
+  :global(.snow-ground) {
+    position: fixed; left: 0; bottom: 0; width: 100%; z-index: 23;
+    pointer-events: none;
+    opacity: 0; transition: opacity 2.5s ease-out;
+  }
+  :global(html.snow-on .snow-ground) { opacity: 1; }
+  :global(html[data-viewing] .snow-ground), :global(html:has(.card[data-open]) .snow-ground) { opacity: 0; transition-duration: 0.4s; }
   /* Snow knocked off the avatar, falling (snow.ts shake). */
   :global(.snow-chunk) { position: fixed; z-index: 31; pointer-events: none; transform-origin: 50% 100%; }
   /* Not on a cover that's open (it flies out of its card). */
