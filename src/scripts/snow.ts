@@ -273,28 +273,37 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       const a = Math.max(0, x - n), b = Math.min(w, x + n + 1);
       sm[x] = Math.min(cap[x], (sum[b] - sum[a]) / (b - a));
     }
-    // The powder, column by column (1px wide): bright at its top, shading to
-    // a cool blue underneath.
+    // One soft shape, lit from above: bright on top, shading to a cool tone
+    // where it sits on the cover, casting a faint blurred shadow (no outline).
+    const lift = (x: number) => (sm[x] + (rough[x] - 0.5) * Math.min(0.5, sm[x] * 0.12)) * u;
+    const path = new Path2D();
+    let on = false, x0 = 0;
+    const close = (x1: number) => { for (let x = x1; x >= x0; x--) path.lineTo(x + 0.5, top + edge[x]); path.closePath(); on = false; };
     for (let x = 0; x < w; x++) {
-      const s = sm[x];
-      if (s < 0.15) continue;
-      const base = top + edge[x];
-      const t = base - (s + (rough[x] - 0.5) * Math.min(0.5, s * 0.15)) * u;
-      // Its top half-pixel soft (powder thins out), the body solid.
-      g.globalAlpha = 0.45; g.fillStyle = col.snow; g.fillRect(x, t - 0.5 * u, 1, 0.5 * u);
-      g.globalAlpha = Math.min(1, 0.5 + s * 0.25); g.fillRect(x, t, 1, base - t);
-      if (s > 0.8) { const b = Math.min(5, s * 0.4) * u; g.globalAlpha = 0.6; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
+      if (sm[x] < 0.15) { if (on) close(x - 1); continue; }
+      const y = top + edge[x] - lift(x);
+      if (!on) { path.moveTo(x + 0.5, top + edge[x]); x0 = x; on = true; }
+      path.lineTo(x + 0.5, y);
     }
-    // A soft line along its top so it reads on the light page.
-    g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.8 * u; g.lineJoin = 'round'; g.beginPath();
-    let on = false;
-    for (let x = 0; x < w; x++) {
+    if (on) close(w - 1);
+    const hi = top - d.max * u, lo = top + Math.max(2, d.max * 0.15) * u;
+    const fill = g.createLinearGradient(0, hi, 0, lo);
+    fill.addColorStop(0, col.snow); fill.addColorStop(0.45, col.snow); fill.addColorStop(1, col.grain);
+    g.save();
+    g.shadowColor = col.shadow; g.shadowBlur = 3 * d.k * d.scale; g.shadowOffsetY = 0.8 * d.k * d.scale;
+    g.fillStyle = fill; g.fill(path);
+    g.restore();
+    // Fine grain: a few faint flecks in it, fixed per column.
+    g.fillStyle = col.grain;
+    for (let x = 2; x < w - 2; x += Math.max(1, Math.round(3 / d.k))) {
       const s = sm[x];
-      if (s < 0.6) { on = false; continue; }
-      const y = top + edge[x] - (s + 0.3) * u;
-      if (on) g.lineTo(x, y); else { g.moveTo(x, y); on = true; }
+      if (s < 2) continue;
+      const r = rough[(x * 7) % w], f = (r * 9.7) % 1;
+      if (f > 0.55) continue;
+      g.globalAlpha = 0.18 + f * 0.25;
+      g.fillRect(x, top + edge[x] - (s * (0.15 + r * 0.7)) * u, 0.8 * u, 0.8 * u);
     }
-    g.stroke();
+    g.globalAlpha = 1;
   };
   const addDust = (host: HTMLElement | null, shape: HTMLElement | null, onCard = false) => {
     if (!host || !shape || !shape.offsetWidth) return;
