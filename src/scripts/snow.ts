@@ -8,9 +8,12 @@
 //
 // One canvas over the covers (under the header), pointer-events none; all
 // input is read on window. Nothing at all for reduced motion; paused in a
-// background tab. Dec 12 to Jan 2 by the visitor's date; ?snow=1 / ?snow=0.
+// background tab. Dec 12 to Jan 2 by the visitor's date once SEASONAL is on;
+// ?snow=1 shows it any day, ?snow=0 hides it.
 
-const inSeason = (d: Date) => (d.getMonth() === 11 && d.getDate() >= 12) || (d.getMonth() === 0 && d.getDate() <= 2);
+// Off while it's being tried out (only ?snow=1 shows it); true turns it on for everyone in season.
+const SEASONAL = false;
+const inSeason = (d: Date) => SEASONAL && ((d.getMonth() === 11 && d.getDate() >= 12) || (d.getMonth() === 0 && d.getDate() <= 2));
 
 const N = 160;            // cap columns per cover
 const G = 1500;           // gravity for falling snow and ice, px/s²
