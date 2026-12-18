@@ -17,7 +17,7 @@
 // SEASONAL is on; ?snow=1 shows it any day, ?snow=0 hides it.
 
 // Off while it's being tried out (only ?snow=1 shows it); true turns it on for everyone in season.
-const SEASONAL = false;
+const SEASONAL = true;
 const inSeason = (d: Date) => SEASONAL && ((d.getMonth() === 11 && d.getDate() >= 12) || (d.getMonth() === 0 && d.getDate() <= 2));
 
 const PAD = 14;            // room above the dusting on its canvas, px (card units)
