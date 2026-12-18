@@ -7,10 +7,10 @@
 :root {
   /* Color */
   --color-bg: #f5f5f5;
-  --color-snow: #a9b8cc;                   /* the holiday snow (Snow.astro), falling: a cool grey-blue, white wouldn't show on the light page */
+  --color-snow: #647a9b;                   /* the holiday snow (Snow.astro), falling: a cool grey-blue, white wouldn't show on the light page */
   --color-snow-cap: #ffffff;              /* the dusting on the covers, and brushed-off dust */
-  --color-snow-shade: #dde6f1;            /* the dusting's shaded underside */
-  --color-snow-shadow: rgba(30, 50, 80, 0.16);   /* a hair along the dusting's top, so it reads on the light page */
+  --color-snow-shade: #cfd9e6;            /* the dusting's shaded underside */
+  --color-snow-shadow: rgba(30, 50, 80, 0.32);   /* a hair along the dusting's top, so it reads on the light page */
   --color-fg: #000000;
   --color-focus: #2f5bd8;
   --color-cover-bg: #ffffff;

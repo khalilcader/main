@@ -51,6 +51,8 @@
   :global(html.snow-on .snow-dust) { opacity: 1; }
   /* Not on a cover that's open (it flies out of its card). */
   :global(.card:has(.cover.viewing) .snow-dust) { opacity: 0; transition: none; }
+  /* The avatar flipping over (its peek, or focus): the snow isn't on the back. */
+  :global(.photo.peek .snow-dust), :global(.who:focus-visible .snow-dust) { opacity: 0; }
 </style>
 
 <script>
