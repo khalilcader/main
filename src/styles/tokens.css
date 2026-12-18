@@ -8,7 +8,8 @@
   /* Color */
   --color-bg: #f5f5f5;
   --color-snow: #9db0c8;                   /* the holiday snow (Snow.astro), falling: a soft blue-grey, white wouldn't show on the light page */
-  --snow-speck-scale: 1.45;               /* the falling specks a bit bigger on the light page */
+  --snow-speck-scale: 1.15;               /* the falling flakes a little bigger on the light page */
+  --snow-fall-opacity: 0.75;              /* and lighter, so they read as soft blue-grey, not dark */
   --color-snow-cap: #ffffff;              /* the dusting on the covers, and brushed-off dust */
   --color-snow-shade: #d3deeb;            /* the dusting's shaded underside */
   --color-snow-shadow: rgba(50, 75, 110, 0.28);   /* the soft shadow the snow casts, so it reads on the light page */
@@ -362,6 +363,7 @@
     --color-bg: #121211;
     --color-snow: #ffffff;
     --snow-speck-scale: 1;
+    --snow-fall-opacity: 1;
     --color-snow-shade: #c9d3e0;
     --color-snow-shadow: rgba(0, 0, 0, 0.35);
     --color-ice: rgba(220, 236, 255, 0.88);
@@ -503,6 +505,7 @@
   --color-bg: #121211;
   --color-snow: #ffffff;
   --snow-speck-scale: 1;
+  --snow-fall-opacity: 1;
   --color-snow-shade: #c9d3e0;
   --color-snow-shadow: rgba(0, 0, 0, 0.35);
   --color-ice: rgba(220, 236, 255, 0.88);
