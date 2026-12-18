@@ -427,9 +427,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const fallCtx = fallCv.getContext('2d')!;
   const fk = () => Math.min(devicePixelRatio || 1, 1.5);
   let sprites: HTMLCanvasElement[] = [];
+  let fallFade = 1;   // how strong the flakes are (lighter on the light page, tokens.css)
   const SIZES = 12;   // sprite i is about 0.6 + i * 0.25 px across its radius
   const paintSheets = () => {   // the flake shapes, in the theme's colour
     const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1, k = fk() * 2;
+    fallFade = parseFloat(getComputedStyle(root).getPropertyValue('--snow-fall-opacity')) || 1;
     sprites = [];
     for (let i = 0; i < SIZES * 3; i++) {
       const r = (0.6 + (i % SIZES) * 0.25) * big, n = Math.ceil(r * 2.6 + 2);
@@ -462,6 +464,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const dt = Math.min(0.05, flakeT ? (t - flakeT) / 1000 : 0); flakeT = t; clock += dt;
     const g = fallCtx, k = fk();
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fallCv.width, fallCv.height);
+    const fade = fallFade;
     const breeze = 5 * Math.sin(clock * 0.09) + 3 * Math.sin(clock * 0.23 + 1);
     for (const f of flakes) {
       f.y += (7 + 30 * f.z) * dt;
@@ -471,7 +474,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (f.x < -8) f.x += fw + 16; else if (f.x > fw + 8) f.x -= fw + 16;
       const sp = sprites[f.s];
       const c = Math.cos(f.rot) / 2, si = Math.sin(f.rot) / 2;   // sprites are drawn at twice the canvas's density
-      g.globalAlpha = 0.35 + 0.6 * f.z;
+      g.globalAlpha = (0.3 + 0.55 * f.z) * fade;
       g.setTransform(c, si, -si, c, f.x * k, f.y * k);
       g.drawImage(sp, -sp.width / 2, -sp.height / 2);
     }
