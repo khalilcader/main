@@ -354,6 +354,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const speed = last ? Math.hypot(cx - last.x, cy - last.y) / Math.max(1, t - last.t) * 1000 : 0;
     last = { x: cx, y: cy, t };
     if (speed < 40) return;
+    brushGround(cx, cy, speed, vx);
     for (const d of dusts) {
       if (!d.seen || !d.w) continue;
       snap(d, cx, cy, vx);
@@ -567,10 +568,20 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const GROUND_SECONDS = 45;
   // Trying it out: only with ?ground=1 for now.
   const groundOn = new URLSearchParams(location.search).get('ground') === '1';
-  let groundLevel = 0, groundDirty = true, gw = 0, gh = 0;
-  const gPhase = [0, 0, 0, 0].map(() => Math.random() * 6.3);
+  let groundDirty = true, gw = 0, gh = 0;
+  let gDepth = new Float32Array(0), gCap = new Float32Array(0);   // its height and its full height, per px column (CSS px)
+  const gPhase = [0, 0].map(() => Math.random() * 6.3);
+  // Its full height at x: the valley, plus long drifts.
+  const bank = (x: number) => {
+    const u = Math.abs(2 * x / gw - 1);
+    const drifts = 0.05 * Math.sin(x / 90 + gPhase[0]) + 0.035 * Math.sin(x / 37 + gPhase[1]);
+    return Math.max(0, 0.1 + 0.9 * u ** 2.4 + drifts * (0.4 + u)) * gh;
+  };
+  // The same powder as on the covers: a fine unevenness along its top, fixed.
+  let gRough = new Float32Array(0);
   const sizeGround = () => {
-    gw = innerWidth;
+    const old = gDepth, ow = gw;
+    gw = Math.round(innerWidth);
     gh = Math.round(phone ? Math.min(70, innerHeight * 0.09) : Math.min(120, innerHeight * 0.14));   // its highest, at the sides
     const k = dpr();
     ground.width = Math.round(gw * k); ground.height = Math.round((gh + 12) * k);
@@ -578,62 +589,88 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     // Phones: at the very end of the page (the page scrolls; pinned to the
     // screen it would sit over the titles going past).
     if (phone) ground.style.top = `${document.documentElement.scrollHeight - gh - 12}px`;
-    gRough = new Float32Array(0);
+    gCap = new Float32Array(gw + 1); gDepth = new Float32Array(gw + 1); gRough = new Float32Array(gw + 1);
+    for (let x = 0; x <= gw; x++) {
+      gCap[x] = bank(x); gRough[x] = Math.random();
+      if (old.length) gDepth[x] = Math.min(gCap[x], old[Math.min(old.length - 1, Math.round(x * ow / gw))]);
+    }
+    for (let k2 = 0; k2 < 3; k2++) for (let x = 1; x < gw; x++) gRough[x] = (gRough[x - 1] + gRough[x] + gRough[x + 1]) / 3;
     groundDirty = true;
   };
-  // Its height at x (0 to 1 of its full height): the valley, plus long drifts.
-  const bank = (x: number, back: boolean) => {
-    const u = Math.abs(2 * x / gw - 1), ph = back ? 2 : 0;
-    const valley = 0.1 + 0.9 * u ** (back ? 1.8 : 2.4);
-    const drifts = 0.05 * Math.sin(x / 90 + gPhase[ph]) + 0.035 * Math.sin(x / 37 + gPhase[ph + 1]);
-    return Math.max(0, (back ? valley * 1.1 + 0.05 : valley) + drifts * (0.4 + u));
-  };
-  // The same powder as on the covers: a fine unevenness along its top, fixed.
-  let gRough = new Float32Array(0);
-  const roughen = () => {
-    const n = Math.ceil(gw) + 2; gRough = new Float32Array(n);
-    for (let x = 0; x < n; x++) gRough[x] = Math.random();
-    for (let k = 0; k < 3; k++) for (let x = 1; x < n - 1; x++) gRough[x] = (gRough[x - 1] + gRough[x] + gRough[x + 1]) / 3;
-  };
+  const TOP = 12;   // room above its highest point on the canvas
+  const gSurface = (x: number) => gh + TOP - gDepth[x] - (gRough[x] - 0.5) * Math.min(1.2, gDepth[x] * 0.3);
   const drawGround = () => {
     groundDirty = false;
-    const g = groundCtx, k = dpr(), top = 12, ease = 1 - (1 - groundLevel) ** 2;
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, gw, gh + top);
-    if (ease <= 0) return;
-    if (gRough.length < gw) roughen();
-    const surface = (x: number, back: boolean) => gh + top - bank(x, back) * gh * ease - (gRough[x | 0] - 0.5) * 1.2;
-    const layer = (back: boolean) => {
-      const path = new Path2D(); path.moveTo(0, gh + top);
-      for (let x = 0; x <= gw; x += 1) path.lineTo(x, surface(x, back));
-      path.lineTo(gw, gh + top); path.closePath();
-      return path;
-    };
-    // Lit from above like the covers' snow: bright on top, a cool shade only
-    // right at its foot, and a soft shadow, no outline. The ridge behind is
-    // the same snow, set apart by the front bank's shadow.
-    for (const back of [true, false]) {
-      const fill = g.createLinearGradient(0, top, 0, gh + top);
-      fill.addColorStop(0, col.snow); fill.addColorStop(0.82, col.snow); fill.addColorStop(1, col.grain);
-      g.save(); g.shadowColor = col.shadow; g.shadowBlur = 3 * k; g.shadowOffsetY = -0.8 * k;
-      g.fillStyle = fill; g.fill(layer(back)); g.restore();
+    const g = groundCtx, k = dpr();
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, gw, gh + TOP);
+    // Its top smoothed a little (as on the covers), so a wipe leaves a soft dent.
+    const path = new Path2D(); path.moveTo(0, gh + TOP);
+    for (let x = 0; x <= gw; x++) {
+      const a = Math.max(0, x - 2), b = Math.min(gw, x + 2);
+      let sum = 0; for (let q = a; q <= b; q++) sum += gSurface(q);
+      path.lineTo(x, sum / (b - a + 1));
     }
+    path.lineTo(gw, gh + TOP); path.closePath();
+    // One bank, lit from above like the covers' snow: white, with a soft,
+    // wide shadow along its top (no outline, no second ridge).
+    g.save(); g.shadowColor = col.shadow; g.shadowBlur = 10 * k; g.shadowOffsetY = -1.5 * k;
+    g.fillStyle = col.snow; g.fill(path); g.restore();
+    // Shading to a cool tone in its lower part, following its surface (as the
+    // covers' snow does), so it reads as a bank, not a flat cut-out.
+    const shadeA = parseFloat(getComputedStyle(root).getPropertyValue('--snow-ground-shade')) || 0.4;
+    g.fillStyle = col.grain;
+    for (let step = 0; step < 12; step++) {   // fine steps, so it blends with no visible bands
+      const f = 0.35 + step * 0.05;
+      g.globalAlpha = shadeA / 12;
+      for (let x = 0; x <= gw; x++) {
+        const d = gDepth[x];
+        if (d < 4) continue;
+        const y = gh + TOP - d * (1 - f);
+        g.fillRect(x, y, 1, gh + TOP - y);
+      }
+    }
+    g.globalAlpha = 1;
     // Faint grain through it, as on the covers.
     g.fillStyle = col.grain;
     for (let x = 2; x < gw - 2; x += 3) {
-      const r = gRough[(x * 7) % gRough.length], f = (r * 9.7) % 1;
-      if (f > 0.55) continue;
-      const y0 = surface(x, false), d = gh + top - y0;
-      if (d < 3) continue;
+      const r = gRough[(x * 7) % gRough.length], f = (r * 9.7) % 1, d = gDepth[x];
+      if (f > 0.55 || d < 3) continue;
       g.globalAlpha = 0.18 + f * 0.25;
-      g.fillRect(x, y0 + d * (0.1 + ((r * 31.3) % 1) * 0.8), 0.8, 0.8);
+      g.fillRect(x, gSurface(x) + d * (0.1 + ((r * 31.3) % 1) * 0.8), 0.8, 0.8);
     }
     g.globalAlpha = 1;
   };
+  // Builds up (and fills back in where it was wiped) at the same slow pace.
   const growGround = (dt: number) => {
-    if (groundLevel < 1) { groundLevel = Math.min(1, groundLevel + dt / GROUND_SECONDS); groundDirty = true; }
+    let grew = false;
+    for (let x = 0; x <= gw; x++) if (gDepth[x] < gCap[x]) { gDepth[x] = Math.min(gCap[x], gDepth[x] + gCap[x] * dt / GROUND_SECONDS + dt * 0.4); grew = true; }
+    if (grew) groundDirty = true;
     if (groundDirty) drawGround();
   };
-
+  // Wiping it: the snow above the pointer is pushed off around it, with the
+  // same puff as on the covers.
+  const brushGround = (cx: number, cy: number, speed: number, vx: number) => {
+    if (!groundOn || !gw) return;
+    const r = ground.getBoundingClientRect();
+    if (cy < r.top || cy > r.bottom || cx < r.left || cx > r.right) return;
+    const x0 = Math.round(cx - r.left), level = r.bottom - cy;   // the pointer's height above its foot
+    if (x0 < 0 || x0 > gw || gDepth[x0] < level - 4) return;      // above the snow
+    const reach = phone ? 18 : 22, frac = Math.min(0.9, 0.3 + speed / 1500);
+    let got = 0;
+    for (let x = Math.max(0, x0 - reach); x <= Math.min(gw, x0 + reach); x++) {
+      const t = 1 - Math.abs(x - x0) / reach, fall = t * t * (3 - 2 * t);
+      const above = Math.max(0, gDepth[x] - Math.max(0, level - 6));
+      const dh = above * frac * fall; gDepth[x] -= dh; got += dh;
+    }
+    // The edges of the dent slump to a slope, as snow does (no sheer walls).
+    const a = Math.max(0, x0 - reach - 60), b = Math.min(gw - 1, x0 + reach + 60);
+    for (let pass = 0; pass < 12; pass++) for (let x = a; x < b; x++) {
+      const diff = gDepth[x] - gDepth[x + 1];
+      if (Math.abs(diff) > 0.8) { const m = (Math.abs(diff) - 0.8) / 2 * Math.sign(diff); gDepth[x] -= m; gDepth[x + 1] += m; }
+    }
+    groundDirty = true;
+    if (got > 2 && !phone) puff(cx, cy - 4, Math.min(22, Math.ceil(got / 12)), vx * 0.25);   // (on phones the dust layer is up at the top of the page)
+  };
   // ---- Running it -----------------------------------------------------------
   // The dusting builds on a slow timer (not every frame), only while the tab
   // is in front, and redraws only the covers whose snow changed.
@@ -655,7 +692,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const stop = () => { clearInterval(timer); timer = 0; flakesOff(); };
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : run()));
   // Brushing redraws straight away (between ticks).
-  const redraw = () => { for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); } };
+  const redraw = () => { if (groundDirty && groundOn) drawGround(); for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); } };
   addEventListener('pointermove', redraw, { passive: true });
   addEventListener('touchmove', redraw, { passive: true });
   let resizeT = 0;
