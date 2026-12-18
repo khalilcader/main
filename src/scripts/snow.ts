@@ -566,8 +566,8 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   ground.className = 'snow-ground'; ground.setAttribute('aria-hidden', 'true');
   const groundCtx = ground.getContext('2d')!;
   const GROUND_SECONDS = 45;
-  // Trying it out: only with ?ground=1 for now.
-  const groundOn = new URLSearchParams(location.search).get('ground') === '1';
+  // The drift along the bottom of the page; ?ground=0 leaves it out.
+  const groundOn = new URLSearchParams(location.search).get('ground') !== '0';
   let groundDirty = true, gw = 0, gh = 0;
   let gDepth = new Float32Array(0), gCap = new Float32Array(0);   // its height and its full height, per px column (CSS px)
   const gPhase = [0, 0].map(() => Math.random() * 6.3);
