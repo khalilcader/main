@@ -425,7 +425,6 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     { tile: 220, n: 30, r: [0.45, 0.75], a: [0.3, 0.5], speed: 11, sway: 4, soft: 0.5 },
     { tile: 300, n: 16, r: [0.8, 1.2], a: [0.45, 0.7], speed: 19, sway: 7, soft: 0.6 },
     { tile: 380, n: 7, r: [1.3, 1.9], a: [0.55, 0.8], speed: 30, sway: 10, soft: 0.8 },
-    { tile: 520, n: 3, r: [2.2, 3.2], a: [0.25, 0.4], speed: 44, sway: 14, soft: 1.6 },   // a few close by, out of focus
   ];
   const sheets = LAYERS.map((l) => {
     const sway = document.createElement('div'); sway.className = 'snow-sway';
