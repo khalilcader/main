@@ -49,6 +49,8 @@
     opacity: 0; transition: opacity 2.5s ease-out;
   }
   :global(html.snow-on .snow-dust) { opacity: 1; }
+  /* Snow knocked off the avatar, falling (snow.ts shake). */
+  :global(.snow-chunk) { position: fixed; z-index: 31; pointer-events: none; transform-origin: 50% 100%; }
   /* Not on a cover that's open (it flies out of its card). */
   :global(.card:has(.cover.viewing) .snow-dust) { opacity: 0; transition: none; }
   /* The avatar flipping over (its peek, or focus): the snow isn't on the back. */
