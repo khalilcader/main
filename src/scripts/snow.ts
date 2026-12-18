@@ -105,7 +105,9 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   };
   // Snow is measured in screen px, so it lies as deep on a small grid cover as
   // on a big row one; the canvas is in the surface's own px and scales with it.
-  const shownScale = (d: Dust) => d.shape.getBoundingClientRect().width / (d.shape.offsetWidth || 1);
+  // Only the covers are scaled (row, focus, grid); the avatar and the view
+  // buttons stay their size, and the avatar's flip would read as a squeeze.
+  const shownScale = (d: Dust) => (d.onCard ? d.shape.getBoundingClientRect().width / (d.shape.offsetWidth || 1) : 1);
   const sizeDust = (d: Dust) => {
     const w = Math.round(d.shape.offsetWidth);
     if (!w) return;
@@ -127,8 +129,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     d.scale = Math.max(1, d.k) * dpr();
     d.cv.width = Math.round(w * d.scale); d.cv.height = Math.round(d.h * d.scale);
     d.cv.style.width = `${w}px`; d.cv.style.height = `${d.h}px`;
-    const sr = d.shape.getBoundingClientRect(), hr = d.host.getBoundingClientRect(), hk = hr.width / (d.host.offsetWidth || 1);
-    d.cv.style.left = `${(sr.left - hr.left) / hk}px`; d.cv.style.top = `${(sr.top - hr.top) / hk - d.top}px`;
+    // Where the surface sits in its host, in layout px (offsets, not rects, so
+    // a hover scale or the avatar's flip can't throw it off).
+    let ox = 0, oy = 0;
+    for (let el: HTMLElement | null = d.shape; el && el !== d.host; el = el.offsetParent as HTMLElement | null) { ox += el.offsetLeft; oy += el.offsetTop; }
+    d.cv.style.left = `${ox}px`; d.cv.style.top = `${oy - d.top}px`;
     d.dirty = true;
     sizeIce(d, refit);
   };
@@ -345,6 +350,21 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (got > 0.5) puff(cx, r.top + (d.top + d.edge[Math.min(d.w - 1, x0)]) / k, Math.min(18, Math.ceil(got / 1.5)), vx * 0.25);
     }
   };
+  // The avatar flipping over knocks all its snow off, the same puff as wiping it.
+  const shake = (d: Dust) => {
+    const r = d.cv.getBoundingClientRect(), k = r.width / d.w;
+    for (let x = 0; x < d.w; x += Math.max(1, Math.round(4 / k))) {
+      const s = Math.min(d.depth[x], d.room[x]);
+      if (s > 0.4) puff(r.left + x * k, r.top + (d.top + d.edge[x]) * k, Math.min(4, Math.ceil(s)), (x / d.w - 0.5) * 120);
+    }
+    d.depth.fill(0); d.dirty = true; drawDust(d);
+  };
+  const knockOff = (host: Element | null) => {
+    const d = dusts.find((q) => q.host === host);
+    if (!d) return;
+    host!.addEventListener('pointerenter', () => shake(d));
+    new MutationObserver(() => { if (host!.classList.contains('peek')) shake(d); }).observe(host!, { attributes: true, attributeFilter: ['class'] });
+  };
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') brush(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
   addEventListener('touchstart', () => { last = null; }, { passive: true });
   addEventListener('touchmove', (e) => { const q = e.touches[0]; if (q) brush(q.clientX, q.clientY, e.timeStamp); }, { passive: true });
@@ -472,6 +492,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     addDust(document.querySelector<HTMLElement>('.site-header .photo'), document.querySelector<HTMLElement>('.site-header .face.front .surface'));
     addDust(document.getElementById('view-tools'), document.querySelector<HTMLElement>('#view-tools > .smooth-layer'));
     for (const d of dusts) watch.observe(d.host);
+    knockOff(document.querySelector('.site-header .photo'));
     // The falling snow goes behind the covers: into the row's stage, under its cards.
     const stage = document.querySelector('.stage');
     if (stage) stage.prepend(fall);
