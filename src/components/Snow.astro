@@ -10,8 +10,8 @@
 <canvas class="snow-puffs" aria-hidden="true" hidden></canvas>
 
 <style>
-  /* Down to the first covers' tops (heights set by the script), under the
-     header (30) and the row's edge fades (25). */
+  /* Down to the first covers' tops (heights set by the script). The brushed-off
+     dust flies over the covers, under the header (30) and the row's edge fades (25). */
   .snow-fall, .snow-puffs {
     position: fixed; left: 0; top: 0; z-index: 24;
     width: 100%;
@@ -25,6 +25,9 @@
     mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
   }
   :global(html.snow-on) .snow-fall { opacity: 1; }
+  /* Moved into the row's stage by the script: behind the covers (they sit at
+     z-index 1 and up), so the snow falls behind them, not over them. */
+  :global(.stage) > .snow-fall { position: absolute; z-index: 0; }
   /* Phones: the top of the page, scrolling away with it. */
   :global(html.mobile) .snow-fall, :global(html.mobile) .snow-puffs { position: absolute; }
   .snow-fall :global(.snow-sway) {

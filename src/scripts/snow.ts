@@ -293,6 +293,9 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     recolor();
     for (const c of cards) addDust(c);
     for (const d of dusts) watch.observe(d.card);
+    // The falling snow goes behind the covers: into the row's stage, under its cards.
+    const stage = document.querySelector('.stage');
+    if (stage) stage.prepend(fall);
     fall.hidden = false; puffCv.hidden = false;
     paintSheets(); sizeFall();
     run();
