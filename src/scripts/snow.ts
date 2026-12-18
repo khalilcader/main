@@ -22,7 +22,7 @@ const inSeason = (d: Date) => SEASONAL && ((d.getMonth() === 11 && d.getDate() >
 
 const PAD = 14;            // room above the dusting on its canvas, px (card units)
 const FILL_SECONDS = 18;   // about how long a dusting takes to build
-const ICE_AFTER = 25;      // seconds of snow on a cover before icicles start
+const ICE_AFTER = 10;      // seconds of snow on a cover before icicles start
 const ICE_GAP = 100;       // about one icicle per this many px of flat underside (screen px)
 
 interface Puff { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; len?: number; spin?: number; a?: number }
@@ -43,10 +43,13 @@ interface Dust {
   top: number;            // the surface's top on the canvas, its px
   clip: string;           // the outline the edge was read from
   edge: Float32Array;     // the surface's top edge, its px down from its top, per column
-  room: Float32Array;     // how deep snow can lie there, screen px (none where the edge turns steep)
+  room: Float32Array;     // how flat the edge is there, 0 to 1 (0 where it turns steep)
+  cap: Float32Array;      // how deep snow can lie there, screen px
   depth: Float32Array;    // the snow, screen px, per column
   rough: Float32Array;    // a fixed, fine unevenness to its top
   seen: boolean; dirty: boolean;
+  max: number;            // deepest it gets here, screen px
+  phase: number[];        // where its drifts fall
   ice: Ice | null;         // icicles under it (covers only)
 }
 
@@ -60,7 +63,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
 
   const root = document.documentElement;
   const phone = root.classList.contains('mobile');
-  const DEPTH = phone ? 3.2 : 4.5;   // deepest the dusting gets, px
+  const DEPTH = phone ? 10 : 16;   // deepest the snow piles on a cover, screen px (the avatar and buttons take less)
 
   // Colours (tokens.css), refreshed with the theme.
   let col = { fall: '#fff', snow: '#fff', grain: '#dde6f1', shadow: 'rgba(0,0,0,0.15)', ice: 'rgba(220,235,250,0.8)', iceEdge: 'rgba(40,70,110,0.3)', glint: '#fff' };
@@ -100,7 +103,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       const a = d.edge[Math.max(0, x - 1)], b = d.edge[Math.min(w - 1, x + 1)];
       if (d.edge[x] < 0 || a < 0 || b < 0) { d.room[x] = 0; d.edge[x] = Math.max(0, d.edge[x]); continue; }
       const slope = Math.abs((b - a) / 2);
-      d.room[x] = DEPTH * Math.max(0, 1 - slope * 1.6) ** 2;   // flat: full depth; steeper than about 30°: none
+      d.room[x] = Math.max(0, 1 - slope * 1.6) ** 2;   // flat: 1; steeper than about 30°: none (scaled to depth in sizeDust)
     }
   };
   // Snow is measured in screen px, so it lies as deep on a small grid cover as
@@ -121,9 +124,24 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       for (let k = 0; k < 3; k++) for (let x = 1; x < w - 1; x++) d.rough[x] = (d.rough[x - 1] + d.rough[x] + d.rough[x + 1]) / 3;   // soft, not spiky
     }
     d.k = Math.max(0.05, shownScale(d));
-    d.top = (PAD + DEPTH) / d.k;
+    d.top = (PAD + d.max) / d.k;
+    // How deep it can lie: full on the flat, rounding off toward the corners
+    // like a drift (no deeper than about its distance in from where it can't lie).
+    // Its ends round over like a drift's shoulder rather than a straight ramp.
+    const room = d.room, cap = d.cap = new Float32Array(w), far = new Float32Array(w), R = d.max * 2.4 / d.k;
+    let run = 0;
+    for (let x = 0; x < w; x++) { run = room[x] > 0.05 ? run + 1 : 0; far[x] = run; }
+    run = 0;
+    for (let x = w - 1; x >= 0; x--) { run = room[x] > 0.05 ? run + 1 : 0; far[x] = Math.min(far[x], run); }
+    for (let x = 0; x < w; x++) { const f = Math.min(1, far[x] / R); cap[x] = room[x] * d.max * (1 - (1 - f) ** 2.2); }
+    // And it lies in long, low drifts, not dead level.
+    const ph = d.phase;
+    for (let x = 0; x < w; x++) {
+      const sx = x * d.k;
+      cap[x] *= 1 + 0.09 * Math.sin(sx / 47 + ph[0]) + 0.06 * Math.sin(sx / 19 + ph[1]) + 0.04 * Math.sin(sx / 113 + ph[2]);
+    }
     let low = 0;
-    for (let x = 0; x < w; x++) if (d.room[x] > 0) low = Math.max(low, d.edge[x]);
+    for (let x = 0; x < w; x++) if (d.cap[x] > 0) low = Math.max(low, d.edge[x]);
     d.h = Math.ceil(d.top + low + 2);
     // Sharp at the size it's shown.
     d.scale = Math.max(1, d.k) * dpr();
@@ -195,12 +213,12 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     if (ice.age < ICE_AFTER) return;
     // New ones now and then, spaced out, up to about one per ICE_GAP px.
     const most = Math.floor(d.w * d.k / ICE_GAP);
-    if (ice.icicles.length < most && Math.random() < dt / 6) {
+    if (ice.icicles.length < most && Math.random() < dt / 1.5) {
       const x = Math.random() * d.w, gap = 24 / d.k;
       if (ice.under[Math.round(x)] >= 0 && ice.icicles.every((c) => Math.abs(c.x - x) > gap))
         ice.icicles.push({ x, len: 0, max: 4 + Math.random() ** 1.5 * 10, w: 2.6 + Math.random() * 1.8 });
     }
-    for (const c of ice.icicles) if (c.len < c.max) { c.len = Math.min(c.max, c.len + dt * 0.25); ice.dirty = true; }
+    for (const c of ice.icicles) if (c.len < c.max) { c.len = Math.min(c.max, c.len + dt * 0.9); ice.dirty = true; }
   };
   const drawIce = (d: Dust) => {
     const ice = d.ice;
@@ -244,16 +262,16 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
 
   const drawDust = (d: Dust) => {
     d.dirty = false;
-    const { g, w, h, depth, room, edge, rough, top } = d, u = 1 / d.k;   // u: one screen px, in its px
+    const { g, w, h, depth, cap, edge, rough, top } = d, u = 1 / d.k;   // u: one screen px, in its px
     g.setTransform(d.scale, 0, 0, d.scale, 0, 0);
     g.clearRect(0, 0, w, h);
     // Its top smoothed over a few screen px, so the outline is a soft drift
     // rather than every grain (which read as crunchy).
     const n = Math.max(1, Math.round(2.5 / d.k)), sm = new Float32Array(w), sum = new Float64Array(w + 1);
-    for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], room[x]);
+    for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], cap[x]);
     for (let x = 0; x < w; x++) {
       const a = Math.max(0, x - n), b = Math.min(w, x + n + 1);
-      sm[x] = Math.min(room[x], (sum[b] - sum[a]) / (b - a));
+      sm[x] = Math.min(cap[x], (sum[b] - sum[a]) / (b - a));
     }
     // The powder, column by column (1px wide): bright at its top, shading to
     // a cool blue underneath.
@@ -265,7 +283,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       // Its top half-pixel soft (powder thins out), the body solid.
       g.globalAlpha = 0.45; g.fillStyle = col.snow; g.fillRect(x, t - 0.5 * u, 1, 0.5 * u);
       g.globalAlpha = Math.min(1, 0.5 + s * 0.25); g.fillRect(x, t, 1, base - t);
-      if (s > 0.8) { const b = Math.min(2.2, s * 0.5) * u; g.globalAlpha = 0.6; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
+      if (s > 0.8) { const b = Math.min(5, s * 0.4) * u; g.globalAlpha = 0.6; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
     }
     // A soft line along its top so it reads on the light page.
     g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.8 * u; g.lineJoin = 'round'; g.beginPath();
@@ -283,7 +301,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const cv = document.createElement('canvas');
     cv.className = 'snow-dust'; cv.setAttribute('aria-hidden', 'true');
     if (onCard) shape.after(cv); else host.appendChild(cv);   // on a card: over the cover, under its title
-    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), seen: false, dirty: true, ice: null };
+    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), cap: new Float32Array(0), seen: false, dirty: true, ice: null, max: onCard ? DEPTH : DEPTH * 0.4, phase: [0, 0, 0].map(() => Math.random() * 6.3) };
     dusts.push(d);
     sizeDust(d);
   };
@@ -307,9 +325,9 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       let added = false;
       for (let k = 0; k < grains; k++) {
         const x = Math.floor(Math.random() * d.w);
-        if (d.depth[x] >= d.room[x]) continue;
+        if (d.depth[x] >= d.cap[x]) continue;
         added = true;
-        const add = DEPTH / 6 * (0.5 + Math.random());
+        const add = d.max / 6 * (0.5 + Math.random());
         d.depth[x] += add * 0.5;
         if (x > 0) d.depth[x - 1] += add * 0.25;
         if (x < d.w - 1) d.depth[x + 1] += add * 0.25;
@@ -354,7 +372,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const shake = (d: Dust) => {
     const r = d.cv.getBoundingClientRect(), k = r.width / d.w;
     for (let x = 0; x < d.w; x += Math.max(1, Math.round(4 / k))) {
-      const s = Math.min(d.depth[x], d.room[x]);
+      const s = Math.min(d.depth[x], d.cap[x]);
       if (s > 0.4) puff(r.left + x * k, r.top + (d.top + d.edge[x]) * k, Math.min(4, Math.ceil(s)), (x / d.w - 0.5) * 120);
     }
     d.depth.fill(0); d.dirty = true; drawDust(d);
