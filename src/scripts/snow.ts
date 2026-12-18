@@ -22,8 +22,17 @@ const inSeason = (d: Date) => SEASONAL && ((d.getMonth() === 11 && d.getDate() >
 
 const PAD = 14;            // room above the dusting on its canvas, px (card units)
 const FILL_SECONDS = 50;   // about how long a dusting takes to build
+const ICE_AFTER = 40;      // seconds of snow on a cover before icicles start
+const ICE_GAP = 100;       // about one icicle per this many px of flat underside (screen px)
 
-interface Puff { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number }
+interface Puff { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; len?: number; spin?: number; a?: number }
+interface Icicle { x: number; len: number; max: number; w: number }   // x: its px; len, max, w: screen px
+interface Ice {
+  cv: HTMLCanvasElement; g: CanvasRenderingContext2D;
+  h: number; base: number;   // the canvas's height, and where on it the cover's flat underside is (its px)
+  under: Float32Array;       // the cover's bottom edge, its px up from its bottom, per column (-1: a corner)
+  icicles: Icicle[]; age: number; dirty: boolean;
+}
 interface Dust {
   host: HTMLElement;      // what it sits on and moves with: a card, the avatar, the view buttons
   shape: HTMLElement;     // the surface inside it whose outline it follows
@@ -38,6 +47,7 @@ interface Dust {
   depth: Float32Array;    // the snow, screen px, per column
   rough: Float32Array;    // a fixed, fine unevenness to its top
   seen: boolean; dirty: boolean;
+  ice: Ice | null;         // icicles under it (covers only)
 }
 
 export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | null) {
@@ -53,11 +63,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const DEPTH = phone ? 3.2 : 4.5;   // deepest the dusting gets, px
 
   // Colours (tokens.css), refreshed with the theme.
-  let col = { fall: '#fff', snow: '#fff', grain: '#dde6f1', shadow: 'rgba(0,0,0,0.15)' };
+  let col = { fall: '#fff', snow: '#fff', grain: '#dde6f1', shadow: 'rgba(0,0,0,0.15)', ice: 'rgba(220,235,250,0.8)', iceEdge: 'rgba(40,70,110,0.3)', glint: '#fff' };
   const recolor = () => {
     const s = getComputedStyle(root), v = (n: string, d: string) => s.getPropertyValue(n).trim() || d;
-    col = { fall: v('--color-snow', '#fff'), snow: v('--color-snow-cap', '#fff'), grain: v('--color-snow-shade', '#dde6f1'), shadow: v('--color-snow-shadow', 'rgba(0,0,0,0.15)') };
-    for (const d of dusts) d.dirty = true;
+    col = { fall: v('--color-snow', '#fff'), snow: v('--color-snow-cap', '#fff'), grain: v('--color-snow-shade', '#dde6f1'), shadow: v('--color-snow-shadow', 'rgba(0,0,0,0.15)'), ice: v('--color-ice', 'rgba(220,235,250,0.8)'), iceEdge: v('--color-ice-edge', 'rgba(40,70,110,0.3)'), glint: v('--color-ice-glint', '#fff') };
+    for (const d of dusts) { d.dirty = true; if (d.ice) d.ice.dirty = true; }
   };
 
   // ---- The dusting on each cover ------------------------------------------
@@ -100,9 +110,10 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const w = Math.round(d.shape.offsetWidth);
     if (!w) return;
     const clip = d.shape.style.clipPath;
+    let refit = false;
     if (w !== d.w || clip !== d.clip || !d.edge.length) {
       const old = d.depth;
-      d.w = w; d.clip = clip; readEdge(d);
+      d.w = w; d.clip = clip; readEdge(d); refit = true;
       d.depth = new Float32Array(w); d.rough = new Float32Array(w);
       for (let x = 0; x < w; x++) { d.depth[x] = old.length ? old[Math.min(old.length - 1, Math.round(x * old.length / w))] : 0; d.rough[x] = Math.random(); }
       for (let k = 0; k < 3; k++) for (let x = 1; x < w - 1; x++) d.rough[x] = (d.rough[x - 1] + d.rough[x] + d.rough[x + 1]) / 3;   // soft, not spiky
@@ -119,29 +130,143 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const sr = d.shape.getBoundingClientRect(), hr = d.host.getBoundingClientRect(), hk = hr.width / (d.host.offsetWidth || 1);
     d.cv.style.left = `${(sr.left - hr.left) / hk}px`; d.cv.style.top = `${(sr.top - hr.top) / hk - d.top}px`;
     d.dirty = true;
+    sizeIce(d, refit);
   };
+  // ---- Icicles under the covers ------------------------------------------------
+  // A few thin ones, only along the flat part of a cover's underside, growing
+  // slowly once its snow has been there a while. Drawn on the same slow timer.
+  const readUnder = (d: Dust, ice: Ice) => {
+    const { w } = d, H = d.shape.offsetHeight, deep = Math.ceil(radius(d) * 1.7) + 2;
+    const off = document.createElement('canvas'); off.width = w; off.height = deep;
+    const o = off.getContext('2d', { willReadFrequently: true })!;
+    const clip = d.clip.match(/path\("(.+)"\)/);
+    o.translate(0, deep - H); o.beginPath();
+    if (clip) o.fill(new Path2D(clip[1]));
+    else { const r = radius(d); o.roundRect(0, 0, w, H, r); o.fill(); }
+    const px = o.getImageData(0, 0, w, deep).data;
+    ice.under = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      let y = deep - 1, cover = 0;
+      for (; y >= 0; y--) { cover = px[(y * w + x) * 4 + 3] / 255; if (cover > 0) break; }
+      ice.under[x] = y < 0 ? -1 : deep - 1 - y + (1 - cover);
+    }
+    // Only where it's nearly flat: no icicles on the corners.
+    const flat = new Float32Array(w).fill(-1);
+    for (let x = 1; x < w - 1; x++) {
+      const a = ice.under[x - 1], b = ice.under[x + 1];
+      if (a >= 0 && b >= 0 && ice.under[x] >= 0 && Math.abs(b - a) / 2 < 0.12) flat[x] = ice.under[x];
+    }
+    ice.under = flat;
+  };
+  const sizeIce = (d: Dust, refit: boolean) => {
+    if (!d.onCard) return;
+    let ice = d.ice;
+    if (!ice) {
+      const cv = document.createElement('canvas');
+      cv.className = 'snow-dust snow-ice'; cv.setAttribute('aria-hidden', 'true');
+      d.cv.after(cv);
+      ice = d.ice = { cv, g: cv.getContext('2d')!, h: 0, base: 0, under: new Float32Array(0), icicles: [], age: 0, dirty: true };
+      refit = true;
+    }
+    if (refit) {
+      readUnder(d, ice);
+      // Icicles on columns that are no longer flat (the corners changed) go.
+      ice.icicles = ice.icicles.filter((c) => c.x < d.w && ice!.under[Math.round(c.x)] >= 0);
+    }
+    let lift = 0;
+    for (let x = 0; x < d.w; x++) lift = Math.max(lift, ice.under[x]);
+    ice.base = Math.ceil(lift) + 1;
+    ice.h = Math.ceil(ice.base + 14 / d.k);
+    ice.cv.width = Math.round(d.w * d.scale); ice.cv.height = Math.round(ice.h * d.scale);
+    ice.cv.style.width = `${d.w}px`; ice.cv.style.height = `${ice.h}px`;
+    ice.cv.style.left = d.cv.style.left;
+    ice.cv.style.top = `${parseFloat(d.cv.style.top) + d.top + d.shape.offsetHeight - ice.base}px`;
+    ice.dirty = true;
+  };
+  const growIce = (d: Dust, dt: number) => {
+    const ice = d.ice;
+    if (!ice) return;
+    ice.age += dt;
+    if (ice.age < ICE_AFTER) return;
+    // New ones now and then, spaced out, up to about one per ICE_GAP px.
+    const most = Math.floor(d.w * d.k / ICE_GAP);
+    if (ice.icicles.length < most && Math.random() < dt / 6) {
+      const x = Math.random() * d.w, gap = 24 / d.k;
+      if (ice.under[Math.round(x)] >= 0 && ice.icicles.every((c) => Math.abs(c.x - x) > gap))
+        ice.icicles.push({ x, len: 0, max: 4 + Math.random() ** 1.5 * 10, w: 2.6 + Math.random() * 1.8 });
+    }
+    for (const c of ice.icicles) if (c.len < c.max) { c.len = Math.min(c.max, c.len + dt * 0.25); ice.dirty = true; }
+  };
+  const drawIce = (d: Dust) => {
+    const ice = d.ice;
+    if (!ice) return;
+    ice.dirty = false;
+    const { g } = ice, u = 1 / d.k;
+    g.setTransform(d.scale, 0, 0, d.scale, 0, 0);
+    g.clearRect(0, 0, d.w, ice.h);
+    for (const c of ice.icicles) {
+      if (c.len < 0.6) continue;
+      const y0 = ice.base - ice.under[Math.round(c.x)] - 0.6 * u;   // tucked just under the edge
+      const half = c.w / 2 * u, len = c.len * u;
+      // A thin taper with a slight curve, then a glint down one side.
+      g.globalAlpha = 1; g.fillStyle = col.ice;
+      g.beginPath();
+      g.moveTo(c.x - half, y0);
+      g.quadraticCurveTo(c.x - half * 0.35, y0 + len * 0.55, c.x + 0.1 * u, y0 + len);
+      g.quadraticCurveTo(c.x + half * 0.45, y0 + len * 0.5, c.x + half, y0);
+      g.closePath(); g.fill();
+      g.strokeStyle = col.iceEdge; g.lineWidth = 0.5 * u; g.stroke();
+      // Where it hangs from: a little wider, frozen onto the edge.
+      g.beginPath(); g.ellipse(c.x, y0, half * 1.5, 1.1 * u, 0, 0, Math.PI); g.fill();
+      g.strokeStyle = col.glint; g.lineWidth = 0.45 * u;
+      g.beginPath(); g.moveTo(c.x - half * 0.4, y0 + 0.4 * u); g.lineTo(c.x - half * 0.1, y0 + len * 0.6); g.stroke();
+    }
+  };
+  // Brushing an icicle snaps it off; it falls.
+  const snap = (d: Dust, cx: number, cy: number, vx: number) => {
+    const ice = d.ice;
+    if (!ice || !ice.icicles.length) return;
+    const r = ice.cv.getBoundingClientRect();
+    if (cx < r.left - 6 || cx > r.right + 6 || cy < r.top - 6 || cy > r.bottom + 6) return;
+    const k = d.w / r.width, lx = (cx - r.left) * k;
+    ice.icicles = ice.icicles.filter((c) => {
+      if (Math.abs(c.x - lx) > 9 * k || c.len < 1.5) return true;
+      shard(r.left + c.x / k, r.top + (ice.base - ice.under[Math.round(c.x)]) / k, c.len, c.w, vx);
+      return false;
+    });
+    ice.dirty = true;
+  };
+
   const drawDust = (d: Dust) => {
     d.dirty = false;
     const { g, w, h, depth, room, edge, rough, top } = d, u = 1 / d.k;   // u: one screen px, in its px
     g.setTransform(d.scale, 0, 0, d.scale, 0, 0);
     g.clearRect(0, 0, w, h);
-    // The powder, column by column (1px wide): dense and bright through its
-    // body, thinning to loose grains at its top.
+    // Its top smoothed over a few screen px, so the outline is a soft drift
+    // rather than every grain (which read as crunchy).
+    const n = Math.max(1, Math.round(2.5 / d.k)), sm = new Float32Array(w), sum = new Float64Array(w + 1);
+    for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], room[x]);
     for (let x = 0; x < w; x++) {
-      const s = Math.min(depth[x], room[x]);
+      const a = Math.max(0, x - n), b = Math.min(w, x + n + 1);
+      sm[x] = Math.min(room[x], (sum[b] - sum[a]) / (b - a));
+    }
+    // The powder, column by column (1px wide): bright at its top, shading to
+    // a cool blue underneath.
+    for (let x = 0; x < w; x++) {
+      const s = sm[x];
       if (s < 0.15) continue;
       const base = top + edge[x];
-      const t = base - (s + (rough[x] - 0.5) * Math.min(1.2, s * 0.4)) * u;
+      const t = base - (s + (rough[x] - 0.5) * Math.min(0.5, s * 0.15)) * u;
       // Its top half-pixel soft (powder thins out), the body solid.
       g.globalAlpha = 0.45; g.fillStyle = col.snow; g.fillRect(x, t - 0.5 * u, 1, 0.5 * u);
       g.globalAlpha = Math.min(1, 0.5 + s * 0.25); g.fillRect(x, t, 1, base - t);
-      if (s > 1.2) { const b = Math.min(1.4, s * 0.35) * u; g.globalAlpha = 0.45; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
+      if (s > 0.8) { const b = Math.min(2.2, s * 0.5) * u; g.globalAlpha = 0.6; g.fillStyle = col.grain; g.fillRect(x, base - b, 1, b); }   // its shaded underside
     }
-    // A hair of shadow along its top so it reads on the light page.
-    g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.7 * u; g.beginPath();
+    // A soft line along its top so it reads on the light page.
+    g.globalAlpha = 1; g.strokeStyle = col.shadow; g.lineWidth = 0.8 * u; g.lineJoin = 'round'; g.beginPath();
     let on = false;
     for (let x = 0; x < w; x++) {
-      const s = Math.min(depth[x], room[x]);
+      const s = sm[x];
       if (s < 0.6) { on = false; continue; }
       const y = top + edge[x] - (s + 0.3) * u;
       if (on) g.lineTo(x, y); else { g.moveTo(x, y); on = true; }
@@ -153,7 +278,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const cv = document.createElement('canvas');
     cv.className = 'snow-dust'; cv.setAttribute('aria-hidden', 'true');
     if (onCard) shape.after(cv); else host.appendChild(cv);   // on a card: over the cover, under its title
-    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), seen: false, dirty: true };
+    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), seen: false, dirty: true, ice: null };
     dusts.push(d);
     sizeDust(d);
   };
@@ -199,6 +324,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     if (speed < 40) return;
     for (const d of dusts) {
       if (!d.seen || !d.w) continue;
+      snap(d, cx, cy, vx);
       const r = d.cv.getBoundingClientRect();
       if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom + 12) continue;
       const k = d.w / r.width, lx = (cx - r.left) * k;
@@ -244,9 +370,10 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     for (const { l, sheet } of sheets) {
       const k = 2, c = document.createElement('canvas'); c.width = c.height = l.tile * k;
       const g = c.getContext('2d')!; g.scale(k, k); g.fillStyle = col.fall;
+      const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1;
       for (let i = 0; i < l.n; i++) {
-        const r = l.r[0] + Math.random() * (l.r[1] - l.r[0]);
-        g.globalAlpha = l.a[0] + Math.random() * (l.a[1] - l.a[0]);
+        const r = (l.r[0] + Math.random() * (l.r[1] - l.r[0])) * big;
+        g.globalAlpha = Math.min(1, (l.a[0] + Math.random() * (l.a[1] - l.a[0])) * (0.5 + big / 2));
         g.beginPath(); g.arc(Math.random() * l.tile, Math.random() * l.tile, r, 0, Math.PI * 2); g.fill();
       }
       sheet.style.backgroundImage = `url(${c.toDataURL()})`;
@@ -256,8 +383,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const tops = dusts.filter((d) => d.onCard).map((d) => d.host.getBoundingClientRect().top + (phone ? scrollY : 0)).filter((t) => t > 0);
     const h = Math.round((tops.length ? Math.min(...tops) : 240) + 24);
     fall.style.height = `${h}px`;
-    puffCv.style.height = `${h + 40}px`;
-    puffCv.width = Math.round(puffCv.clientWidth * dpr()); puffCv.height = Math.round((h + 40) * dpr());
+    // Tall enough for a snapped icicle to fall from under the covers.
+    const lows = dusts.filter((d) => d.ice).map((d) => d.host.getBoundingClientRect().bottom + (phone ? scrollY : 0));
+    const ph = Math.round(Math.max(h + 40, lows.length ? Math.max(...lows) + 160 : 0));
+    puffCv.style.height = `${ph}px`;
+    puffCv.width = Math.round(puffCv.clientWidth * dpr()); puffCv.height = Math.round(ph * dpr());
   };
 
   // ---- Brushed-off dust: drawn only while there is some ---------------------
@@ -271,6 +401,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     }
     if (!puffRaf) { puffT = 0; puffRaf = requestAnimationFrame(drawPuffs); }
   };
+  const shard = (x: number, y: number, len: number, w: number, vx: number) => {
+    const o = puffCv.getBoundingClientRect();
+    puffs.push({ x: x - o.left, y: y - o.top, vx: vx * 0.15 + (Math.random() - 0.5) * 30, vy: 10, life: 1.4, max: 1.4, r: w / 2, len, spin: (Math.random() - 0.5) * 3 + vx * 0.004, a: 0 });
+    if (!puffRaf) { puffT = 0; puffRaf = requestAnimationFrame(drawPuffs); }
+  };
   const drawPuffs = (t: number) => {
     const dt = Math.min(0.05, puffT ? (t - puffT) / 1000 : 0); puffT = t;
     const g = puffCtx, k = dpr();
@@ -279,6 +414,16 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     g.fillStyle = col.snow;
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i];
+      if (p.len) {   // a snapped icicle: falls, turning, and fades
+        p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a! += p.spin! * dt; p.life -= dt;
+        if (p.life <= 0 || p.y > puffCv.clientHeight) { puffs.splice(i, 1); continue; }
+        g.globalAlpha = Math.min(1, 2 * p.life / p.max);
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a!);
+        g.fillStyle = col.ice; g.beginPath(); g.moveTo(-p.r, 0); g.lineTo(0, p.len); g.lineTo(p.r, 0); g.closePath(); g.fill();
+        g.strokeStyle = col.iceEdge; g.lineWidth = 0.5; g.stroke();
+        g.restore(); g.fillStyle = col.snow;
+        continue;
+      }
       p.vx *= 1 - 3 * dt; p.vy = p.vy * (1 - 2 * dt) + 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       if (p.life <= 0) { puffs.splice(i, 1); continue; }
       g.globalAlpha = 0.8 * p.life / p.max;
@@ -301,14 +446,16 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (d.shape.style.clipPath !== d.clip || Math.abs(k - d.k) / d.k > 0.12) sizeDust(d);
     }
     grow(dt);
-    for (const d of dusts) if (d.dirty && d.seen) drawDust(d);
+    for (const d of dusts) if (d.seen) growIce(d, dt);
+    for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); }
   };
   const run = () => { if (!timer && !document.hidden) { lastTick = performance.now(); timer = window.setInterval(tick, 150); } };
   const stop = () => { clearInterval(timer); timer = 0; };
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : run()));
   // Brushing redraws straight away (between ticks).
-  addEventListener('pointermove', () => { for (const d of dusts) if (d.dirty && d.seen) drawDust(d); }, { passive: true });
-  addEventListener('touchmove', () => { for (const d of dusts) if (d.dirty && d.seen) drawDust(d); }, { passive: true });
+  const redraw = () => { for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); } };
+  addEventListener('pointermove', redraw, { passive: true });
+  addEventListener('touchmove', redraw, { passive: true });
   let resizeT = 0;
   addEventListener('resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { for (const d of dusts) sizeDust(d); sizeFall(); }, 150); });
   const retheme = () => { recolor(); paintSheets(); };
