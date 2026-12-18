@@ -611,9 +611,9 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       path.lineTo(x, sum / (b - a + 1));
     }
     path.lineTo(gw, gh + TOP); path.closePath();
-    // One bank, lit from above like the covers' snow: white, with a soft,
-    // wide shadow along its top (no outline, no second ridge).
-    g.save(); g.shadowColor = col.shadow; g.shadowBlur = 10 * k; g.shadowOffsetY = -1.5 * k;
+    // One bank, lit from above like the covers' snow, with the same shadow
+    // they cast: tight, soft, falling a touch below (no outline, no second ridge).
+    g.save(); g.shadowColor = col.shadow; g.shadowBlur = 3 * k; g.shadowOffsetY = 0.8 * k;
     g.fillStyle = col.snow; g.fill(path); g.restore();
     // Shading to a cool tone in its lower part, following its surface (as the
     // covers' snow does), so it reads as a bank, not a flat cut-out.
