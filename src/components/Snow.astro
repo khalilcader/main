@@ -1,6 +1,6 @@
 ---
-// The holiday snow (scripts/snow.ts): fine snow falling across the top of the
-// page (sheets of specks slid down by CSS animations), a thin dusting along
+// The holiday snow (scripts/snow.ts): flakes falling across the top of the
+// page (one canvas, each flake on its own drifting path), a thin dusting along
 // each cover's top edge (its own small canvas inside the card, added by the
 // script) that can be brushed off, and the brushed-off dust. Dec 12 to Jan 2
 // by the visitor's date once SEASONAL is on in snow.ts (it switches itself
@@ -30,18 +30,7 @@
   :global(.stage) > .snow-fall { position: absolute; z-index: 0; }
   /* Phones: the top of the page, scrolling away with it. */
   :global(html.mobile) .snow-fall, :global(html.mobile) .snow-puffs { position: absolute; }
-  .snow-fall :global(.snow-sway) {
-    position: absolute; inset: 0 -20px;
-    animation: snow-sway 7s ease-in-out infinite alternate;
-  }
-  .snow-fall :global(.snow-sheet) {
-    position: absolute; left: 0; right: 0; top: calc(var(--tile) * -1); bottom: 0;
-    background-size: var(--tile) var(--tile);
-    animation: snow-down 20s linear infinite;
-    will-change: transform;
-  }
-  @keyframes snow-down { to { transform: translate3d(0, var(--tile), 0); } }
-  @keyframes snow-sway { from { transform: translate3d(calc(var(--sway) * -1), 0, 0); } to { transform: translate3d(var(--sway), 0, 0); } }
+  .snow-fall :global(.snow-flakes) { position: absolute; left: 0; top: 0; }
   /* The dusting on a cover: over it, moving and scaling with its card. */
   :global(.snow-dust) {
     position: absolute; left: 0;

@@ -418,55 +418,81 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   addEventListener('touchmove', (e) => { const q = e.touches[0]; if (q) brush(q.clientX, q.clientY, e.timeStamp); }, { passive: true });
 
   // ---- The falling snow -----------------------------------------------------
-  // Three sheets of specks (far, middle, near), each a small pre-drawn tile
-  // repeated and slid down by a CSS animation: the browser moves them on the
-  // GPU, with no script or redrawing per frame.
-  const LAYERS = [
-    { tile: 220, n: 30, r: [0.45, 0.75], a: [0.3, 0.5], speed: 11, sway: 4, soft: 0.5 },
-    { tile: 300, n: 16, r: [0.8, 1.2], a: [0.45, 0.7], speed: 19, sway: 7, soft: 0.6 },
-    { tile: 380, n: 7, r: [1.3, 1.9], a: [0.55, 0.8], speed: 30, sway: 10, soft: 0.8 },
-    { tile: 520, n: 3, r: [2.2, 3.2], a: [0.25, 0.4], speed: 44, sway: 14, soft: 1.6 },   // a few close by, out of focus
-  ];
-  const sheets = LAYERS.map((l) => {
-    const sway = document.createElement('div'); sway.className = 'snow-sway';
-    sway.style.setProperty('--sway', `${l.sway}px`); sway.style.animationDuration = `${5 + l.sway * 0.6}s`;
-    const sheet = document.createElement('div'); sheet.className = 'snow-sheet';
-    sheet.style.setProperty('--tile', `${l.tile}px`); sheet.style.animationDuration = `${l.tile / l.speed}s`;
-    sway.appendChild(sheet); fall.appendChild(sway);
-    return { l, sheet };
-  });
-  const rgb = (c: string) => {   // any CSS colour, as r, g, b
-    const t = document.createElement('canvas').getContext('2d')!; t.fillStyle = c; t.fillRect(0, 0, 1, 1);
-    return [...t.getImageData(0, 0, 1, 1).data].slice(0, 3);
-  };
-  const paintSheets = () => {
-    for (const { l, sheet } of sheets) {
-      const k = 3, c = document.createElement('canvas'); c.width = c.height = l.tile * k;
-      const g = c.getContext('2d')!; g.scale(k, k); g.fillStyle = col.fall;
-      const [cr, cg, cb] = rgb(col.fall), solid = `rgb(${cr},${cg},${cb})`, clear = `rgba(${cr},${cg},${cb},0)`;
-      const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1;
-      for (let i = 0; i < l.n; i++) {
-        const r = (l.r[0] + Math.random() * (l.r[1] - l.r[0])) * big;
-        const a = Math.min(1, (l.a[0] + Math.random() * (l.a[1] - l.a[0])) * (0.5 + big / 2));
-        const x = Math.random() * l.tile, y = Math.random() * l.tile, R = r * (1 + l.soft);
-        // A round flake, its edge falling off smoothly (more for the near,
-        // out-of-focus ones). Drawn again across the tile's edges so it wraps.
-        g.globalAlpha = a;
-        for (const ox of [-l.tile, 0, l.tile]) for (const oy of [-l.tile, 0, l.tile]) {
-          const cx = x + ox, cy = y + oy;
-          if (cx < -R || cx > l.tile + R || cy < -R || cy > l.tile + R) continue;
-          const f = g.createRadialGradient(cx, cy, 0, cx, cy, R);
-          f.addColorStop(0, solid); f.addColorStop(r / R * 0.75, solid); f.addColorStop(1, clear);
-          g.fillStyle = f; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-        }
+  // Each flake on its own path, the way snow falls: drifting down at a pace
+  // set by how near it is, fluttering side to side on its own rhythm, turning
+  // slowly, all leaning with a gentle, shifting breeze. One canvas just across
+  // the top strip, drawing a few pre-made flake shapes; nothing else per frame.
+  const fallCv = document.createElement('canvas');
+  fallCv.className = 'snow-flakes'; fall.appendChild(fallCv);
+  const fallCtx = fallCv.getContext('2d')!;
+  const fk = () => Math.min(devicePixelRatio || 1, 1.5);
+  let sprites: HTMLCanvasElement[] = [];
+  const SIZES = 12;   // sprite i is about 0.6 + i * 0.25 px across its radius
+  const paintSheets = () => {   // the flake shapes, in the theme's colour
+    const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1, k = fk() * 2;
+    sprites = [];
+    for (let i = 0; i < SIZES * 3; i++) {
+      const r = (0.6 + (i % SIZES) * 0.25) * big, n = Math.ceil(r * 2.6 + 2);
+      const c = document.createElement('canvas'); c.width = c.height = Math.ceil(n * k);
+      const g = c.getContext('2d')!; g.scale(k, k); g.translate(n / 2, n / 2);
+      g.fillStyle = col.fall; g.strokeStyle = col.fall; g.lineCap = 'round';
+      // A loose clump: a few small lumps stuck together, never quite round.
+      const lumps = 3 + Math.floor(Math.random() * 4);
+      for (let m = 0; m < lumps; m++) {
+        const a = Math.random() * Math.PI * 2, d = m ? r * (0.25 + Math.random() * 0.4) : 0;
+        g.globalAlpha = m ? 0.75 + Math.random() * 0.25 : 1;
+        g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, r * (0.35 + Math.random() * 0.3), r * (0.28 + Math.random() * 0.25), Math.random() * 3, 0, Math.PI * 2); g.fill();
       }
-      sheet.style.backgroundImage = `url(${c.toDataURL()})`;
+      sprites.push(c);
     }
+  };
+  interface Flake { x: number; y: number; z: number; s: number; ph: number; amp: number; w: number; rot: number; spin: number }
+  let flakes: Flake[] = [], fw = 0, fh = 0;
+  const newFlake = (y?: number): Flake => {
+    const z = Math.random() ** 1.6;   // most far off (small, slow, faint), a few near
+    return {
+      x: Math.random() * fw, y: y ?? -6, z,
+      s: Math.min(SIZES - 1, Math.round(z * (SIZES - 1) * (0.7 + Math.random() * 0.3))) + SIZES * Math.floor(Math.random() * 3),
+      ph: Math.random() * 6.3, amp: 3 + Math.random() * 9 * (0.4 + z), w: 0.5 + Math.random() * 1.1,
+      rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 1.4,
+    };
+  };
+  let flakeRaf = 0, flakeT = 0, clock = 0;
+  const drawFlakes = (t: number) => {
+    const dt = Math.min(0.05, flakeT ? (t - flakeT) / 1000 : 0); flakeT = t; clock += dt;
+    const g = fallCtx, k = fk();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fallCv.width, fallCv.height);
+    const breeze = 5 * Math.sin(clock * 0.09) + 3 * Math.sin(clock * 0.23 + 1);
+    for (const f of flakes) {
+      f.y += (7 + 30 * f.z) * dt;
+      f.x += (breeze * (0.4 + f.z) + Math.cos(clock * f.w + f.ph) * f.amp * f.w) * dt;
+      f.rot += f.spin * dt;
+      if (f.y > fh + 6) Object.assign(f, newFlake());
+      if (f.x < -8) f.x += fw + 16; else if (f.x > fw + 8) f.x -= fw + 16;
+      const sp = sprites[f.s];
+      const c = Math.cos(f.rot) / 2, si = Math.sin(f.rot) / 2;   // sprites are drawn at twice the canvas's density
+      g.globalAlpha = 0.35 + 0.6 * f.z;
+      g.setTransform(c, si, -si, c, f.x * k, f.y * k);
+      g.drawImage(sp, -sp.width / 2, -sp.height / 2);
+    }
+    flakeRaf = requestAnimationFrame(drawFlakes);
+  };
+  const flakesOn = () => { if (!flakeRaf && !document.hidden && sprites.length) { flakeT = 0; flakeRaf = requestAnimationFrame(drawFlakes); } };
+  const flakesOff = () => { cancelAnimationFrame(flakeRaf); flakeRaf = 0; };
+  const sizeFlakes = (h: number) => {
+    fw = fall.clientWidth || innerWidth; fh = h;
+    fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
+    fallCv.style.width = `${fw}px`; fallCv.style.height = `${fh}px`;
+    const want = Math.round(fw * fh / 2400);
+    while (flakes.length < want) flakes.push(newFlake(Math.random() * fh));
+    flakes.length = want;
+    for (const f of flakes) { if (f.x > fw) f.x = Math.random() * fw; if (f.y > fh) f.y = Math.random() * fh; }
   };
   const sizeFall = () => {   // down to just past the first covers' tops
     const tops = dusts.filter((d) => d.onCard).map((d) => d.host.getBoundingClientRect().top + (phone ? scrollY : 0)).filter((t) => t > 0);
     const h = Math.round((tops.length ? Math.min(...tops) : 240) + 24);
     fall.style.height = `${h}px`;
+    sizeFlakes(h);
     // Tall enough for a snapped icicle to fall from under the covers.
     const lows = dusts.filter((d) => d.ice).map((d) => d.host.getBoundingClientRect().bottom + (phone ? scrollY : 0));
     const ph = Math.round(Math.max(h + 40, lows.length ? Math.max(...lows) + 160 : 0));
@@ -533,8 +559,8 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     for (const d of dusts) if (d.seen) growIce(d, dt);
     for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); }
   };
-  const run = () => { if (!timer && !document.hidden) { lastTick = performance.now(); timer = window.setInterval(tick, 150); } };
-  const stop = () => { clearInterval(timer); timer = 0; };
+  const run = () => { if (!timer && !document.hidden) { lastTick = performance.now(); timer = window.setInterval(tick, 150); } flakesOn(); };
+  const stop = () => { clearInterval(timer); timer = 0; flakesOff(); };
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : run()));
   // Brushing redraws straight away (between ticks).
   const redraw = () => { for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); } };
