@@ -565,6 +565,8 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   ground.className = 'snow-ground'; ground.setAttribute('aria-hidden', 'true');
   const groundCtx = ground.getContext('2d')!;
   const GROUND_SECONDS = 45;
+  // Trying it out: only with ?ground=1 for now.
+  const groundOn = new URLSearchParams(location.search).get('ground') === '1';
   let groundLevel = 0, groundDirty = true, gw = 0, gh = 0;
   const gPhase = [0, 0, 0, 0].map(() => Math.random() * 6.3);
   const sizeGround = () => {
@@ -645,7 +647,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (d.shape.style.clipPath !== d.clip || Math.abs(k - d.k) / d.k > 0.12) sizeDust(d);
     }
     grow(dt);
-    growGround(dt);
+    if (groundOn) growGround(dt);
     for (const d of dusts) if (d.seen) growIce(d, dt);
     for (const d of dusts) { if (d.dirty && d.seen) drawDust(d); if (d.ice?.dirty && d.seen) drawIce(d); }
   };
@@ -677,7 +679,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const stage = document.querySelector('.stage');
     if (stage) stage.prepend(fall);
     fall.hidden = false; puffCv.hidden = false;
-    document.body.appendChild(ground); sizeGround();
+    if (groundOn) { document.body.appendChild(ground); sizeGround(); }
     paintSheets(); sizeFall();
     run();
     requestAnimationFrame(() => root.classList.add('snow-on'));
