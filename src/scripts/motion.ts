@@ -5,11 +5,12 @@
 // frame by frame) stuttered when scrolled right after loading. Until then each
 // cover shows its pre-rendered picture or CSS gradient, which look the same.
 const QUIET_MS = 300;
-let movingUntil = 0, timer = 0;
+let movingUntil = 0, timer = 0, held = false;
 const waiting: (() => void)[] = [];
 
 function flush() {
   timer = 0;
+  if (held) return;   // picked up again on release (hold)
   const wait = movingUntil - performance.now();
   if (wait > 0) { timer = window.setTimeout(flush, wait); return; }
   // One at a time: each may take a while, and the strip may start moving again.
@@ -25,4 +26,12 @@ export function markMoving() { movingUntil = performance.now() + QUIET_MS; }
 export function whenQuiet(f: () => void) {
   waiting.push(f);
   if (!timer) timer = window.setTimeout(flush, Math.max(0, movingUntil - performance.now()));
+}
+
+// Holds all of it while the About card is opening or open (about-card.ts):
+// started then, a cover's shader or a 3D phone landed mid-animation and the
+// card stuttered as it grew, worst on a click soon after the page loaded.
+export function hold(on: boolean) {
+  held = on;
+  if (!on && waiting.length && !timer) timer = window.setTimeout(flush, 0);
 }
