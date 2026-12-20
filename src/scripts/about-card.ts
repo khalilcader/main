@@ -7,6 +7,7 @@
 // either can be interrupted mid-way, turning around from where it is.
 
 import { squirclePath } from './squircle';
+import { hold } from './motion';
 
 const DURATION = 700;                                // ms
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';       // quick start, long soft landing
@@ -35,6 +36,9 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
   const sheet = document.documentElement.classList.contains('mobile');
   let state: 'closed' | 'opening' | 'open' | 'closing' = 'closed';
   let anims: Animation[] = [];
+  // Set once the card has landed open, cleared as it starts to close: the
+  // scene waits for it (AboutCard.astro), so its drawing stays out of the grow.
+  const settled = (on: boolean) => dialog!.toggleAttribute('data-settled', on);
 
   const faces = [...card.querySelectorAll<HTMLElement>('.about-surface')];
 
@@ -132,6 +136,7 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
       ...(sheet ? [] : faces.map((f) => f.animate([from.faces, target.faces], otherOpts))),
     ];
     state = to === 'big' ? 'opening' : 'closing';
+    if (to === 'small') settled(false);
     const mine = anims;
     Promise.all(mine.map((an) => an.finished)).then(() => { if (anims === mine) settle(); }, () => {});
   }
@@ -141,10 +146,12 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
     anims = [];
     if (state === 'opening') {
       state = 'open';
+      settled(true);
       scrim!.style.opacity = '1';
       grain!.style.opacity = getComputedStyle(document.documentElement).getPropertyValue('--scrim-grain');
     } else if (state === 'closing') {
       state = 'closed';
+      hold(false);   // the covers' start-up work carries on (motion.ts)
       dialog!.hidden = true; scrim!.hidden = true; grain!.hidden = true;
       scrim!.style.opacity = ''; grain!.style.opacity = '';
       avatar!.style.opacity = '';
@@ -163,6 +170,7 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
     const flipped = avatar!.matches(':hover') || who!.matches(':focus-visible') || avatar!.classList.contains('peek');
     card!.dataset.small = flipped ? 'book' : 'photo';
     if (state === 'closed') {
+      hold(true);   // no covers' start-up work while it's up (motion.ts)
       dialog!.removeAttribute('data-warming');   // (a warm-up still running: AboutCard.astro)
       dialog!.hidden = false; scrim!.hidden = false; grain!.hidden = false;
       // The card takes its place. Hidden by opacity, not visibility: its faces
@@ -193,7 +201,7 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
       let base = 0;
       if (state === 'opening') {
         base = new DOMMatrix(getComputedStyle(card).transform).m42;
-        anims.forEach((an) => an.cancel()); anims = []; state = 'open';
+        anims.forEach((an) => an.cancel()); anims = []; state = 'open'; settled(true);
         scrim.style.opacity = '1';
         card.style.transform = `translateY(${base}px)`;
       }

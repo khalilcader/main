@@ -77,26 +77,33 @@ const jobs = [
   // Set up after load, in idle time; the tree texture itself grows in a
   // worker. The shader then runs only while the card is open (it's
   // display: none otherwise).
+  let mounted = false;
   const mount = () => {
-    if (!daylight) return;
+    if (!daylight || mounted) return;
+    mounted = true;
     try { mountTreeShadow(daylight); } catch (err) { console.warn('Daylight shader failed', err); }
   };
   // With a timeout: on a busy page an idle moment can be a long time coming, and the
   // daylight shader then compiled on the first click, stalling the card's opening.
   const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
-  // The scene comes alive (about-scene.ts) while the card is open; with
-  // reduced motion it stays the still painting.
+  // The scene comes alive (about-scene.ts) once the card has landed open
+  // (data-settled, about-card.ts): while it grows, the still painting shows,
+  // which looks the same, and the scene's drawing stays out of the animation.
+  // With reduced motion it stays the still painting.
   const sceneCanvas = document.querySelector<HTMLCanvasElement>('.scene-anim');
   const dialog = document.getElementById('about');
   const root = document.documentElement;
-  let scene: Promise<{ prewarm: () => Promise<void> } | undefined> = Promise.resolve(undefined);
+  let scene: Promise<{ prewarm: (ok?: () => boolean) => Promise<void> } | undefined> = Promise.resolve(undefined);
   if (sceneCanvas && dialog && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     scene = import('../scripts/about-scene').then(({ mountAboutScene }) => mountAboutScene(sceneCanvas, {
-      active: () => !dialog.hidden && !dialog.hasAttribute('data-warming'),
+      active: () => !dialog.hidden && !dialog.hasAttribute('data-warming') && dialog.hasAttribute('data-settled'),
       // The painting the card shows (--about-scene-day: 1 by day, 0 by night).
       night: () => parseFloat(getComputedStyle(root).getPropertyValue('--about-scene-day')) < 0.5,
-      onChange: (f) => new MutationObserver(f).observe(dialog, { attributes: true, attributeFilter: ['hidden', 'data-warming'] }),
+      onChange: (f) => new MutationObserver(f).observe(dialog, { attributes: true, attributeFilter: ['hidden', 'data-warming', 'data-settled'] }),
     }));
+    // Closed, back to the still painting, so the next open starts from it
+    // (and not from a frame left over, maybe of the other theme).
+    new MutationObserver(() => { if (dialog.hidden) sceneCanvas.hidden = true; }).observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
   }
   // The first open used to do everything at once (decode the paintings, size
   // and first-draw the daylight shader, build the scene's sprites), so the
@@ -107,7 +114,9 @@ const jobs = [
   const warm = async () => {
     if (!dialog || !dialog.hidden) return;
     await Promise.all([...dialog.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
-    await (await scene)?.prewarm();
+    if (!dialog.hidden) return;   // opened meanwhile: nothing more while it grows
+    // (the scene's off-screen frames neither: they'd land in the grow)
+    await (await scene)?.prewarm(() => dialog.hidden || dialog.hasAttribute('data-warming'));
     if (!dialog.hidden) return;   // opened meanwhile: it's warm enough
     dialog.setAttribute('data-warming', '');
     dialog.hidden = false;
@@ -117,10 +126,18 @@ const jobs = [
   const afterLoad = (fn: () => void) => (document.readyState === 'complete' ? fn() : addEventListener('load', fn, { once: true }));
   afterLoad(() => idle(mount));
   // After the work strip has slid in (work:entered), so none of this competes with it.
-  let warmed = false;
-  const warmSoon = () => { if (warmed) return; warmed = true; setTimeout(() => idle(() => { warm(); }), 1500); };
+  let warming: Promise<void> | undefined;
+  const warmOnce = () => (warming ??= warm());
+  let soon = false;
+  const warmSoon = () => { if (soon) return; soon = true; setTimeout(() => idle(warmOnce), 1500); };
   addEventListener('work:entered', warmSoon, { once: true });
   afterLoad(() => setTimeout(warmSoon, 5000));
+  // Or straight away once the pointer (or focus) reaches the avatar, before a
+  // click that comes sooner than that: a few hundred ms ahead of it.
+  const who = document.querySelector('.site-header .who');
+  const now = () => { mount(); warmOnce(); };
+  who?.addEventListener('pointerenter', now, { once: true });
+  who?.addEventListener('focus', now, { once: true });
   // Opening interrupts a warm-up still in progress.
   document.querySelector('.site-header .who')?.addEventListener('pointerdown', () => { if (dialog?.hasAttribute('data-warming')) { dialog.removeAttribute('data-warming'); dialog.hidden = true; } }, true);
 </script>

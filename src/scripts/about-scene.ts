@@ -573,12 +573,13 @@ export function mountAboutScene(canvas: HTMLCanvasElement, opts: { active: () =>
   // and textures (the cars, clouds, mist) are made then rather than in the
   // card's first frames, where they made the opening stutter.
   return {
-    prewarm: () => loadAll().then(async (a) => {
+    // `ok` says whether now is a good moment (not while the card grows).
+    prewarm: (ok: () => boolean = () => true) => loadAll().then(async (a) => {
       await Promise.all([a.day.base, a.day.off, a.day.sky, a.night.base, a.night.off, a.night.sky, a.haze].map((i) => i.decode().catch(() => {})));
       const off = layer(S, S).getContext('2d')!;
       const t = performance.now() / 1000 - t0;
-      await new Promise<void>((r) => idle(() => { draw(off, a.day, a.haze, false, t); r(); }));
-      await new Promise<void>((r) => idle(() => { draw(off, a.night, a.haze, true, t); r(); }));
+      await new Promise<void>((r) => idle(() => { if (ok()) draw(off, a.day, a.haze, false, t); r(); }));
+      await new Promise<void>((r) => idle(() => { if (ok()) draw(off, a.night, a.haze, true, t); r(); }));
     }).catch(() => {}),
   };
 }
