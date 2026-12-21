@@ -36,9 +36,6 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
   const sheet = document.documentElement.classList.contains('mobile');
   let state: 'closed' | 'opening' | 'open' | 'closing' = 'closed';
   let anims: Animation[] = [];
-  // Set once the card has landed open, cleared as it starts to close: the
-  // scene waits for it (AboutCard.astro), so its drawing stays out of the grow.
-  const settled = (on: boolean) => dialog!.toggleAttribute('data-settled', on);
 
   const faces = [...card.querySelectorAll<HTMLElement>('.about-surface')];
 
@@ -136,7 +133,6 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
       ...(sheet ? [] : faces.map((f) => f.animate([from.faces, target.faces], otherOpts))),
     ];
     state = to === 'big' ? 'opening' : 'closing';
-    if (to === 'small') settled(false);
     const mine = anims;
     Promise.all(mine.map((an) => an.finished)).then(() => { if (anims === mine) settle(); }, () => {});
   }
@@ -146,7 +142,6 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
     anims = [];
     if (state === 'opening') {
       state = 'open';
-      settled(true);
       scrim!.style.opacity = '1';
       grain!.style.opacity = getComputedStyle(document.documentElement).getPropertyValue('--scrim-grain');
     } else if (state === 'closing') {
@@ -201,7 +196,7 @@ if (dialog && card && scrim && grain && closeBtn && who && avatar) {
       let base = 0;
       if (state === 'opening') {
         base = new DOMMatrix(getComputedStyle(card).transform).m42;
-        anims.forEach((an) => an.cancel()); anims = []; state = 'open'; settled(true);
+        anims.forEach((an) => an.cancel()); anims = []; state = 'open';
         scrim.style.opacity = '1';
         card.style.transform = `translateY(${base}px)`;
       }
