@@ -155,10 +155,18 @@ function initMobile(stage: HTMLElement) {
   vv?.addEventListener('resize', pin); vv?.addEventListener('scroll', pin);
   let open: null | { cover: HTMLElement; ph: HTMLElement; v: HTMLVideoElement | null; busy: boolean } = null;
   const rectOf = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+  // The screen's safe areas, as CSS sees them (env() can't be read from script
+  // directly). Usually 0 in a browser, but an in-app browser (X's, Instagram's)
+  // runs the page under the status bar, and the close button and title move
+  // down with the inset (WorkStrip.astro): the cover has to as well.
+  const inset = document.createElement('div');
+  inset.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+  document.body.append(inset);
   const target = (a: number) => {
     // Below the header row (where the close button and title sit, in the header's place).
     const css = getComputedStyle(document.documentElement), num = (n: string) => parseFloat(css.getPropertyValue(n)) || 0;
-    const pad = 12, top = num('--header-top') + num('--header-pad') + num('--photo-height') + 12, bottom = 32;
+    const ins = getComputedStyle(inset), safeTop = parseFloat(ins.paddingTop) || 0, safeBottom = parseFloat(ins.paddingBottom) || 0;
+    const pad = 12, top = safeTop + num('--header-top') + num('--header-pad') + num('--photo-height') + 12, bottom = safeBottom + 32;
     let w = innerWidth - 2 * pad, h = w / a;
     const maxH = innerHeight - top - bottom;
     if (h > maxH) { h = maxH; w = h * a; }
