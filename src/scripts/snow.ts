@@ -50,6 +50,7 @@ interface Dust {
   seen: boolean; dirty: boolean;
   max: number;            // deepest it gets here, screen px
   phase: number[];        // where its drifts fall
+  spill: number;          // 0 to 1: while tilted, it can bunch up past its usual height
   ice: Ice | null;         // icicles under it (covers only)
 }
 
@@ -268,10 +269,11 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     // Its top smoothed over a few screen px, so the outline is a soft drift
     // rather than every grain (which read as crunchy).
     const n = Math.max(1, Math.round(4 / d.k)), sm = new Float32Array(w), sum = new Float64Array(w + 1);
-    for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], cap[x]);
+    const bunch = d.spill * d.max * 0.7;   // (tilting: ?tilt=1)
+    for (let x = 0; x < w; x++) sum[x + 1] = sum[x] + Math.min(depth[x], cap[x] + bunch);
     for (let x = 0; x < w; x++) {
       const a = Math.max(0, x - n), b = Math.min(w, x + n + 1);
-      sm[x] = Math.min(cap[x], (sum[b] - sum[a]) / (b - a));
+      sm[x] = Math.min(cap[x] + bunch, (sum[b] - sum[a]) / (b - a));
     }
     // One soft shape, lit from above: bright on top, shading to a cool tone
     // where it sits on the cover, casting a faint blurred shadow (no outline).
@@ -310,7 +312,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const cv = document.createElement('canvas');
     cv.className = 'snow-dust'; cv.setAttribute('aria-hidden', 'true');
     if (onCard) shape.after(cv); else host.appendChild(cv);   // on a card: over the cover, under its title
-    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), cap: new Float32Array(0), seen: false, dirty: true, ice: null, max: onCard ? DEPTH : DEPTH * 0.4, phase: [0, 0, 0].map(() => Math.random() * 6.3) };
+    const d: Dust = { host, shape, onCard, cv, g: cv.getContext('2d')!, w: 0, h: 0, scale: 1, k: 1, top: 0, clip: '', edge: new Float32Array(0), room: new Float32Array(0), depth: new Float32Array(0), rough: new Float32Array(0), cap: new Float32Array(0), seen: false, dirty: true, ice: null, max: onCard ? DEPTH : DEPTH * 0.4, spill: 0, phase: [0, 0, 0].map(() => Math.random() * 6.3) };
     dusts.push(d);
     sizeDust(d);
   };
@@ -414,6 +416,94 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     host!.addEventListener('pointerenter', () => shake(d));
     new MutationObserver(() => { if (host!.classList.contains('peek')) shake(d); }).observe(host!, { attributes: true, attributeFilter: ['class'] });
   };
+  // ---- Tilting the phone -----------------------------------------------
+  // Tip the phone and the snow slides toward the low side, bunches against
+  // the edge and drops off it in clumps. Trying it out: ?tilt=1.
+  const tiltOn = phone && new URLSearchParams(location.search).get('tilt') === '1';
+  const GRIP = 0.12;          // sin of the angle it starts to slide at (about 7°)
+  const SLIDE = 520;          // how fast it slides, screen px/s at full tilt
+  let tiltRaw = 0, tiltNow = 0, tiltRaf = 0, tiltT = 0;
+  // A slice of the pile at its low end, tipped off the edge as one clump.
+  const dropClump = (d: Dust, right: boolean, amount: number) => {
+    const r = d.cv.getBoundingClientRect(), k = r.width / d.w;
+    if (!r.width) return;
+    const cols = Math.max(4, Math.min(d.w * 0.25, Math.round(amount * 1.4 / k)));
+    const c = document.createElement('canvas');
+    const sw = Math.round(cols * d.scale), sx = right ? d.cv.width - sw : 0;
+    c.width = sw; c.height = d.cv.height;
+    c.getContext('2d')!.drawImage(d.cv, sx, 0, sw, d.cv.height, 0, 0, sw, d.cv.height);
+    c.className = 'snow-chunk'; c.setAttribute('aria-hidden', 'true');
+    Object.assign(c.style, { left: `${right ? r.right - cols * k : r.left}px`, top: `${r.top}px`, width: `${cols * k}px`, height: `${r.height}px` });
+    document.body.appendChild(c);
+    const dir = right ? 1 : -1, drift = dir * (18 + Math.random() * 14), spin = dir * (40 + Math.random() * 50), fall = 80 + Math.random() * 50;
+    c.animate([
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${drift * 0.4}px, 2px) rotate(${spin * 0.25}deg)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(${drift}px, ${fall}px) rotate(${spin}deg)`, opacity: 0 },
+    ], { duration: 600 + Math.random() * 150, easing: 'cubic-bezier(0.45, 0, 0.85, 0.5)', fill: 'both' }).finished.then(() => c.remove(), () => c.remove());
+    const x = right ? d.w - 1 : 0;
+    puff(right ? r.right : r.left, r.top + (d.top + d.edge[x]) * k, Math.min(10, Math.ceil(amount)), dir * 60);
+    // The slice it took goes with it.
+    for (let i = 0; i < cols; i++) d.depth[right ? d.w - 1 - i : i] *= 0.15;
+  };
+  const off = new Map<Dust, number>();   // snow gone over the edge, screen px of pile, not yet dropped
+  const slide = (now: number) => {
+    tiltRaf = 0;
+    const dt = tiltT ? Math.min(0.05, (now - tiltT) / 1000) : 0; tiltT = now;
+    tiltNow += (tiltRaw - tiltNow) * Math.min(1, dt * 10);
+    const g = Math.sin(tiltNow * Math.PI / 180), push = Math.abs(g) - GRIP;
+    // Held level again, the bunched-up snow slumps back along the top.
+    let slumping = false;
+    if (push <= 0) for (const d of dusts) if (d.spill > 0) {
+      d.spill = Math.max(0, d.spill - dt * 1.5); slumping = true;
+      settle(d, 0, d.w); d.dirty = true; if (d.seen) drawDust(d);
+    }
+    if (push > 0 && !document.hidden) {
+      const right = g > 0;
+      for (const d of dusts) {
+        if (!d.seen || !d.w) continue;
+        const r = d.cv.getBoundingClientRect(); if (!r.width) continue;
+        const { depth, w } = d;
+        // Fraction of each column carried to the next one down, this frame.
+        const c = Math.min(0.5, push * SLIDE * dt * (w / r.width));
+        let moved = 0, lost = 0;
+        if (right) {
+          lost = depth[w - 1] * c * 0.7;   // the edge holds some back: it bunches up there
+          depth[w - 1] -= lost;
+          for (let x = w - 2; x >= 0; x--) { const m = depth[x] * c; depth[x] -= m; depth[x + 1] += m; moved += m; }
+        } else {
+          lost = depth[0] * c * 0.7;
+          depth[0] -= lost;
+          for (let x = 1; x < w; x++) { const m = depth[x] * c; depth[x] -= m; depth[x - 1] += m; moved += m; }
+        }
+        d.spill = Math.min(1, d.spill + dt * 3);
+        if (moved < 0.01 && lost < 0.01) continue;
+        d.dirty = true;
+        const k = w / r.width, o = (off.get(d) || 0) + lost / k;
+        // Enough has gone over to make a clump: it falls.
+        if (o > 6) { dropClump(d, right, o); off.set(d, 0); } else off.set(d, o);
+      }
+      for (const d of dusts) if (d.dirty && d.seen) drawDust(d);
+    }
+    // Keeps going while tipped (or still easing back level).
+    if (push > 0 || slumping || Math.abs(tiltRaw - tiltNow) > 0.5) tiltRaf = requestAnimationFrame(slide); else tiltT = 0;
+  };
+  const onTilt = (e: DeviceOrientationEvent) => {
+    if (e.gamma == null || e.beta == null) return;
+    // Side to side across the screen as it's held (turned sideways, that's beta).
+    const a = (screen.orientation?.angle ?? 0) % 360;
+    tiltRaw = a === 90 ? e.beta : a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma;
+    if (!tiltRaf) tiltRaf = requestAnimationFrame(slide);
+  };
+  if (tiltOn) {
+    const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    if (DOE?.requestPermission) {
+      // iOS asks first, and only from a tap.
+      const ask = () => { DOE.requestPermission!().then((s) => { if (s === 'granted') addEventListener('deviceorientation', onTilt); }).catch(() => {}); };
+      addEventListener('touchend', ask, { once: true });
+    } else addEventListener('deviceorientation', onTilt);
+  }
+
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') brush(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
   addEventListener('touchstart', () => { last = null; }, { passive: true });
   addEventListener('touchmove', (e) => { const q = e.touches[0]; if (q) brush(q.clientX, q.clientY, e.timeStamp); }, { passive: true });
@@ -430,14 +520,23 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   let sprites: HTMLCanvasElement[] = [];
   let fallFade = 1;   // how strong the flakes are (lighter on the light page, tokens.css)
   const SIZES = 12;   // sprite i is about 0.6 + i * 0.25 px across its radius
+  // Trying out: ?flakes=dots, fine round specks, many more of them.
+  const dots = new URLSearchParams(location.search).get('flakes') === 'dots';
   const paintSheets = () => {   // the flake shapes, in the theme's colour
     const big = parseFloat(getComputedStyle(root).getPropertyValue('--snow-speck-scale')) || 1, k = fk() * 2;
     fallFade = parseFloat(getComputedStyle(root).getPropertyValue('--snow-fall-opacity')) || 1;
     sprites = [];
     for (let i = 0; i < SIZES * 3; i++) {
-      const r = (0.6 + (i % SIZES) * 0.25) * big, n = Math.ceil(r * 2.6 + 2);
+      const r = (dots ? 0.45 + (i % SIZES) * 0.13 : 0.6 + (i % SIZES) * 0.25) * big, n = Math.ceil(r * 2.6 + 2);
       const c = document.createElement('canvas'); c.width = c.height = Math.ceil(n * k);
       const g = c.getContext('2d')!; g.scale(k, k); g.translate(n / 2, n / 2);
+      if (dots) {
+        // A round speck, crisp with a slightly soft rim.
+        g.fillStyle = col.fall;
+        g.globalAlpha = 0.4; g.beginPath(); g.arc(0, 0, r * 1.3, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 1; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+        sprites.push(c); continue;
+      }
       g.fillStyle = col.fall; g.strokeStyle = col.fall; g.lineCap = 'round';
       // A loose clump: a few small lumps stuck together, never quite round.
       const lumps = 3 + Math.floor(Math.random() * 4);
@@ -475,7 +574,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
       if (f.x < -8) f.x += fw + 16; else if (f.x > fw + 8) f.x -= fw + 16;
       const sp = sprites[f.s];
       const c = Math.cos(f.rot) / 2, si = Math.sin(f.rot) / 2;   // sprites are drawn at twice the canvas's density
-      g.globalAlpha = (0.3 + 0.55 * f.z) * fade;
+      g.globalAlpha = (dots ? 0.45 + 0.5 * f.z : 0.3 + 0.55 * f.z) * fade;
       g.setTransform(c, si, -si, c, f.x * k, f.y * k);
       g.drawImage(sp, -sp.width / 2, -sp.height / 2);
     }
@@ -490,7 +589,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     fw = fall.clientWidth || innerWidth; fh = h;
     fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
     fallCv.style.width = `${fw}px`; fallCv.style.height = `${fh}px`;
-    const want = Math.round(fw * fh / 2400);
+    const want = Math.round(fw * fh / (dots ? 1100 : 2400));
     while (flakes.length < want) flakes.push(newFlake(Math.random() * fh));
     flakes.length = want;
     for (const f of flakes) { if (f.x > fw) f.x = Math.random() * fw; if (f.y > fh) f.y = Math.random() * fh; }
