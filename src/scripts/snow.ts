@@ -504,7 +504,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     fw = fall.clientWidth || innerWidth; fh = h;
     fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
     fallCv.style.width = `${fw}px`; fallCv.style.height = `${fh}px`;
-    const want = Math.round(fw * fh / 1500);
+    const want = Math.round(fw * fh / (phone ? 1500 : 3600));   // sparser on the big screen
     while (flakes.length < want) flakes.push(newFlake(Math.random() * fh));
     flakes.length = want;
     for (const f of flakes) { if (f.x > fw) f.x = Math.random() * fw; if (f.y > fh) f.y = Math.random() * fh; }
@@ -723,6 +723,8 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     addDust(document.getElementById('view-tools'), document.querySelector<HTMLElement>('#view-tools > .smooth-layer'));
     for (const d of dusts) watch.observe(d.host);
     knockOff(document.querySelector('.site-header .photo'));
+    // Desktop: into the row's stage, behind the covers (Snow.astro).
+    if (!phone) document.querySelector('.stage')?.prepend(fall);
     fall.hidden = false; puffCv.hidden = false;
     if (groundOn) { document.body.appendChild(ground); sizeGround(); }
     paintSheets(); sizeFall();
