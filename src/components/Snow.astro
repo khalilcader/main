@@ -57,7 +57,7 @@
   /* Gone at once as it opens (fading, it grew with the cover), and back only
      once it has landed home again. */
   :global(.card .snow-dust) { transition: opacity 1s ease-out 0.8s; }
-  :global(.card[data-open] .snow-dust) { opacity: 0; transition: none; }
+  :global(.card[data-open] .snow-dust), :global(html:has(.card[data-open]) .card .snow-dust) { opacity: 0; transition: none; }   /* (the ones beside it too: they're shown enlarged) */
   :global(html[data-viewing]) .snow-fall, :global(html:has(.card[data-open])) .snow-fall { opacity: 0; transition-duration: 0.4s; }
   /* The avatar flipping over (its peek, or focus): the snow isn't on the back. */
   :global(.photo.peek .snow-dust), :global(.who:focus-visible .snow-dust) { opacity: 0; }
