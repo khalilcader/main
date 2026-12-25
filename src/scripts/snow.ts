@@ -599,7 +599,23 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
   const flakesOn = () => { if (!flakeRaf && !document.hidden && fallSeen && sprites.length) { flakeT = 0; flakeRaf = requestAnimationFrame(drawFlakes); } };
   const flakesOff = () => { cancelAnimationFrame(flakeRaf); flakeRaf = 0; };
   // Not drawn once it's scrolled out of view (phones, where it scrolls with the page).
-  new IntersectionObserver(([e]) => { fallSeen = e.isIntersecting; if (fallSeen) { if (timer) flakesOn(); } else flakesOff(); }).observe(fall);
+  new IntersectionObserver(([e]) => { if (dots && phone) return;   // (faded by scroll instead, below)
+    fallSeen = e.isIntersecting; if (fallSeen) { if (timer) flakesOn(); } else flakesOff(); }).observe(fall);
+  // Phones, over the whole screen (dots): it fades out as the page scrolls
+  // down past the first covers, and stops once gone; back up, it returns.
+  const FADE_FROM = 120, FADE_TO = 420;   // scrolled, CSS px
+  if (dots && phone) {
+    let q = 0;
+    const fadeFall = () => {
+      q = 0;
+      const o = Math.max(0, Math.min(1, 1 - (scrollY - FADE_FROM) / (FADE_TO - FADE_FROM)));
+      fallCv.style.opacity = o < 1 ? o.toFixed(3) : '';
+      const seen = o > 0;
+      if (seen !== fallSeen) { fallSeen = seen; if (seen) { if (timer) flakesOn(); } else flakesOff(); }
+    };
+    addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(fadeFall); }, { passive: true });
+    fadeFall();
+  }
   const sizeFlakes = (h: number) => {
     fw = fall.clientWidth || innerWidth; fh = h;
     fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
