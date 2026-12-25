@@ -21,6 +21,7 @@
   }
   .snow-fall {
     height: 100%; overflow: hidden;
+    z-index: 22;   /* behind the drift along the bottom (23): the flakes, tinted to show on the light page, looked dark over its white */
     opacity: 0; transition: opacity 2.5s ease-out;
   }
   :global(html.snow-on) .snow-fall { opacity: 1; }
