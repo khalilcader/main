@@ -488,20 +488,33 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     // Keeps going while tipped (or still easing back level).
     if (push > 0 || slumping || Math.abs(tiltRaw - tiltNow) > 0.5) tiltRaf = requestAnimationFrame(slide); else tiltT = 0;
   };
-  const onTilt = (e: DeviceOrientationEvent) => {
-    if (e.gamma == null || e.beta == null) return;
-    // Side to side across the screen as it's held (turned sideways, that's beta).
+  // Which way gravity pulls across the screen, from the accelerometer: it
+  // works however the phone is held (the orientation angles lose the
+  // side-to-side turn of a phone held upright, the way it's usually held).
+  // iOS reports gravity itself; other phones report the opposite.
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const onTilt = (e: DeviceMotionEvent) => {
+    const q = e.accelerationIncludingGravity;
+    if (!q || q.x == null || q.y == null) return;
     const a = (screen.orientation?.angle ?? 0) % 360;
-    tiltRaw = a === 90 ? e.beta : a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma;
+    const across = a === 90 ? -q.y : a === 270 ? q.y : a === 180 ? -q.x : q.x;   // along the screen's width, as it's held
+    const s = Math.max(-1, Math.min(1, (ios ? across : -across) / 9.81));
+    tiltRaw = Math.asin(s) * 180 / Math.PI;   // + : the right side low
     if (!tiltRaf) tiltRaf = requestAnimationFrame(slide);
   };
   if (tiltOn) {
-    const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
-    if (DOE?.requestPermission) {
-      // iOS asks first, and only from a tap.
-      const ask = () => { DOE.requestPermission!().then((s) => { if (s === 'granted') addEventListener('deviceorientation', onTilt); }).catch(() => {}); };
-      addEventListener('touchend', ask, { once: true });
-    } else addEventListener('deviceorientation', onTilt);
+    const DME = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    if (DME?.requestPermission) {
+      // iOS asks first, and only from a tap; until it's allowed, every tap asks.
+      const ask = () => {
+        DME.requestPermission!().then((s) => {
+          if (s !== 'granted') return;
+          removeEventListener('touchend', ask);
+          addEventListener('devicemotion', onTilt);
+        }).catch(() => {});
+      };
+      addEventListener('touchend', ask);
+    } else addEventListener('devicemotion', onTilt);
   }
 
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') brush(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
@@ -567,8 +580,10 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     const fade = fallFade;
     const breeze = 5 * Math.sin(clock * 0.09) + 3 * Math.sin(clock * 0.23 + 1);
     for (const f of flakes) {
-      f.y += (7 + 30 * f.z) * dt;
-      f.x += (breeze * (0.4 + f.z) + Math.cos(clock * f.w + f.ph) * f.amp * f.w) * dt;
+      // (dots: falling steadily, as snow does seen from a little way off,
+      // the near ones faster: parallax; only a slight sway)
+      f.y += (dots ? 40 + 120 * f.z : 7 + 30 * f.z) * dt;
+      f.x += (breeze * (0.4 + f.z) + Math.cos(clock * f.w + f.ph) * f.amp * f.w * (dots ? 0.35 : 1)) * dt;
       f.rot += f.spin * dt;
       if (f.y > fh + 6) Object.assign(f, newFlake());
       if (f.x < -8) f.x += fw + 16; else if (f.x > fw + 8) f.x -= fw + 16;
@@ -589,17 +604,21 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     fw = fall.clientWidth || innerWidth; fh = h;
     fallCv.width = Math.round(fw * fk()); fallCv.height = Math.round(fh * fk());
     fallCv.style.width = `${fw}px`; fallCv.style.height = `${fh}px`;
-    const want = Math.round(fw * fh / (dots ? 1100 : 2400));
+    const want = Math.round(fw * fh / (dots ? 1500 : 2400));
     while (flakes.length < want) flakes.push(newFlake(Math.random() * fh));
     flakes.length = want;
     for (const f of flakes) { if (f.x > fw) f.x = Math.random() * fw; if (f.y > fh) f.y = Math.random() * fh; }
   };
   const sizeFall = () => {   // down to just past the first covers' tops
+    if (dots) { sizeFlakes(innerHeight); puffSize(); return; }   // (dots: the whole screen, over everything)
     const tops = dusts.filter((d) => d.onCard).map((d) => d.host.getBoundingClientRect().top + (phone ? scrollY : 0)).filter((t) => t > 0);
     const h = Math.round((tops.length ? Math.min(...tops) : 240) + 24);
     fall.style.height = `${h}px`;
     sizeFlakes(h);
-    // Tall enough for a snapped icicle to fall from under the covers.
+    puffSize(h);
+  };
+  // Tall enough for a snapped icicle to fall from under the covers.
+  const puffSize = (h = 0) => {
     const lows = dusts.filter((d) => d.ice).map((d) => d.host.getBoundingClientRect().bottom + (phone ? scrollY : 0));
     const ph = Math.round(Math.max(h + 40, lows.length ? Math.max(...lows) + 160 : 0));
     puffCv.style.height = `${ph}px`;
@@ -813,7 +832,7 @@ export function mountSnow(fall: HTMLElement | null, puffCv: HTMLCanvasElement | 
     knockOff(document.querySelector('.site-header .photo'));
     // The falling snow goes behind the covers: into the row's stage, under its cards.
     const stage = document.querySelector('.stage');
-    if (stage) stage.prepend(fall);
+    if (dots) fall.classList.add('all'); else if (stage) stage.prepend(fall);
     fall.hidden = false; puffCv.hidden = false;
     if (groundOn) { document.body.appendChild(ground); sizeGround(); }
     paintSheets(); sizeFall();
