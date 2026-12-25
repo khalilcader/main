@@ -31,6 +31,8 @@
   /* Phones: the top of the page, scrolling away with it. */
   :global(html.mobile) .snow-fall, :global(html.mobile) .snow-puffs { position: absolute; }
   .snow-fall :global(.snow-flakes) { position: absolute; left: 0; top: 0; }
+  /* Trying out (?flakes=dots): falling over the whole screen, in front. */
+  :global(html) .snow-fall.all { position: fixed; height: 100%; -webkit-mask-image: none; mask-image: none; }
   /* The dusting on a cover: over it, moving and scaling with its card. */
   :global(.snow-dust) {
     position: absolute; left: 0;
